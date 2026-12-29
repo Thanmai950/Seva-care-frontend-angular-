@@ -29,7 +29,7 @@ jobs:
         working-directory: website
         run: |
           mkdir -p "$RUNNER_TEMP/preview/a" shots && cp -r dist-preview/site "$RUNNER_TEMP/preview/a/b" && python3 -m http.server 4999 -d "$RUNNER_TEMP/preview" &
-          (cd server 2>/dev/null || cd ../server; WEB_DIR=../website/dist/browser DEMO=1 npx tsx src/http/index.ts > "$RUNNER_TEMP/server.log" 2>&1) &
+          (cd ../server && WEB_DIR=../website/dist/browser DEMO=1 npx tsx src/http/index.ts > "$RUNNER_TEMP/server.log" 2>&1) &
           for i in $(seq 40); do curl -sf localhost:4000/health > /dev/null && break; sleep 1; done
           SHOTS=shots PREVIEW_URL=http://localhost:4999/a/b/ npm run test:screens
       - uses: actions/upload-artifact@v7
