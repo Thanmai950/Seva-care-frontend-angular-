@@ -14,9 +14,38 @@ cd Seva-care-backend- && npm install && npm run demo          # a sample hospita
 cd ../Seva-care-frontend-angular- && npm install && npm start  # the website at http://localhost:4200
 ```
 
-Press **Sign in** and choose any sample person. Everything in the sample is invented.
+Press **Sign in** and choose any sample person, or type a number from the list below.
 
 `npm run build:preview` makes `dist-preview/site`: the whole website with a sample hospital inside, which needs no server. It can also show how an empty hospital is set up.
+
+## Sample logins
+
+Everyone in the sample hospital is invented. Sign in with a number below and the OTP **123456**, or choose Password and use **Seva@123**. Both work only when the server runs as the sample hospital, never at a real one.
+
+| Who | Name | Mobile number |
+| --- | --- | --- |
+| Chairman | Raghunath Pai | 90000 00001 |
+| Board member | Sudha Raman | 90000 00002 |
+| Administrator | Imran Sheikh | 90000 00003 |
+| Doctor, surgery | Dr Meera Nair | 90000 00004 |
+| Nurse | Lakshmi Prasad | 90000 00005 |
+| Front desk | Kavya Reddy | 90000 00006 |
+| Billing desk | Joseph Mathew | 90000 00007 |
+| Insurance desk | Neha Kulkarni | 90000 00008 |
+| Pharmacy | Ravi Teja | 90000 00009 |
+| Lab and blood bank | Anita Das | 90000 00010 |
+| Ward support | Manju Gowda | 90000 00011 |
+| Patient, admitted, with insurance | Suresh Kumar | 90000 00012 |
+| Attender, health and bills | Divya Suresh | 90000 00013 |
+| Attender, bills only | Arun Suresh | 90000 00014 |
+| Patient, seeing a doctor today | Asha Menon | 90000 00015 |
+| Doctor, general medicine | Dr Arjun Rao | 90000 00016 |
+| Doctor, children | Dr Fathima Begum | 90000 00017 |
+| Doctor, heart | Dr Vikram Shetty | 90000 00018 |
+| Board member | Zubeda Merchant | 90000 00019 |
+| Board member | Thomas Kurian | 90000 00020 |
+
+Any other number signs in as a new patient.
 
 ## Use it for a hospital
 
@@ -31,7 +60,8 @@ Press **Sign in** and choose any sample person. Everything in the sample is inve
 | Administrator | Setup, staff, rota, leave, salaries, spending, smaller approvals, reports |
 | Doctor, nurse | Patients, orders, theatre, tasks, own hours, shifts and leave |
 | Front desk, billing, insurance, pharmacy, lab, ward support | Their own desk, tasks, shifts, leave and payslips. The front desk also has bookings and emergency admission; the lab has the blood bank |
-| Patient, attender | Journey, bill, saved insurance, health record, help, family access |
+| Patient, attender | Journey, bill, saved insurance, health now and since birth, sharing the record with another hospital, help, family access |
+| Doctor at another hospital | One patient’s record at `/record`, with the code that the patient gives them, until the time the patient chose |
 
 Without internet, nurses and doctors can still open the patients they opened in the last 12 hours and save readings, notes, doses and finished tasks. The device sends them once when the internet returns. Signing out clears the device.
 
@@ -44,7 +74,7 @@ Without internet, nurses and doctors can still open the patients they opened in 
 | `src/app/features/` | The screens, one folder for each part of the hospital |
 | `src/styles.css` | Colours, type and spacing |
 | `shared/` | A copy of the server's rules, words and icons, for types and for the preview. Not edited here |
-| `e2e/` | 24 journeys through the real website, with several people signed in at once |
+| `e2e/` | 26 journeys through the real website, with several people signed in at once |
 
 ```sh
 npm run check         # types and templates

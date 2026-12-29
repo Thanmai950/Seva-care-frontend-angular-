@@ -5,6 +5,8 @@ export const clockTime = (ms: number) => new Date(ms).toLocaleTimeString('en-IN'
 export const dayName = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: IN });
 export const dayTime = (ms: number) => `${dayName(ms)}, ${clockTime(ms)}`;
 export const dateLabel = (day: string) => new Date(day + 'T06:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: IN });
+/** With the year, for dates of birth and old records. */
+export const fullDate = (day: string) => new Date(day + 'T06:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: IN });
 export const isoDay = (ms: number) => new Date(ms + 5.5 * 3_600_000).toISOString().slice(0, 10);
 export const age = (dob: string | null) => dob ? Math.max(0, Math.floor((Date.now() - Date.parse(dob)) / 31_557_600_000)) : null;
 export const minutesSince = (ms: number) => Math.max(0, Math.floor((Date.now() - ms) / 60_000));

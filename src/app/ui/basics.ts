@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Session } from '../core/session';
+import { faceOf, initials, tintOf } from '@server/faces';
 import { icons, type IconName } from './icons';
 import { View } from './view';
 
@@ -34,10 +35,22 @@ export class Empty { readonly icon = input<IconName>('check'); }
 @Component({ selector: 'sc-loading', imports: [Button, Notice], host: { class: 'loading' }, template: `@if (error()) {<sc-notice>{{ error() }}</sc-notice><button sc="plain" (click)="session.refresh()">Try again</button>} @else {<span class="spin" role="status" aria-label="Loading"></span>}` })
 export class Loading { protected readonly session = inject(Session); readonly error = input<string | null>(null); }
 
-@Component({ selector: 'sc-dot', host: { '[class]': '"dot d-" + who()', 'aria-hidden': 'true' }, template: '' })
-export class Dot { readonly who = input.required<string>(); }
+@Component({ selector: 'sc-dot', imports: [Icon], host: { '[class]': '"dot d-" + who()', '[class.little]': 'little()', 'aria-hidden': 'true' }, template: `<sc-icon [name]="icon()" [size]="little() ? 13 : 22" />` })
+export class Dot { readonly who = input.required<string>(); readonly little = input(false); protected readonly icon = computed(() => DEPT[this.who()] ?? 'staff'); }
 
-@Component({ selector: 'sc-mark', template: `<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 28 28" aria-hidden="true"><path d="M7 26V17L19 9V2" stroke="#FFC61A" stroke-width="6" fill="none" stroke-linejoin="round" /></svg>` })
+/** A portrait for the sample hospital's invented people, initials for everyone else. */
+@Component({ selector: 'sc-face', host: { class: 'face', 'aria-hidden': 'true', '[style.width.px]': 'size()', '[style.height.px]': 'size()', '[style.background]': 'tint()', '[style.fontSize.px]': 'size() * .36' }, template: `@if (shapes(); as s) {<svg [attr.viewBox]="bust() ? '0 0 200 220' : '30 8 140 150'" preserveAspectRatio="xMidYMax meet">@for (x of s; track $index) {<path [attr.d]="x[0]" [attr.fill]="x[1]" [attr.stroke]="x[2] ?? null" [attr.stroke-width]="x[3] ?? null" stroke-linecap="round" />}</svg>} @else {{{ letters() }}}` })
+export class Face {
+  private readonly session = inject(Session); readonly name = input.required<string>(); readonly size = input(46); readonly bust = input(false); readonly clear = input(false);
+  protected readonly shapes = computed(() => (this.session.info()?.demo ? faceOf(this.name()) : null)); protected readonly letters = computed(() => initials(this.name())); protected readonly tint = computed(() => (this.clear() ? 'none' : tintOf(this.name())));
+}
+
+/** An icon on its own colour. */
+@Component({ selector: 'sc-tile', imports: [Icon], host: { class: 'tile', 'aria-hidden': 'true', '[class.large]': 'large()', '[style.--c]': 'color()' }, template: `<sc-icon [name]="icon()" [size]="large() ? 28 : 23" />` })
+export class Tile { readonly icon = input.required<IconName>(); readonly color = input('var(--brand)'); readonly large = input(false); }
+const DEPT: Record<string, IconName> = { doctor: 'doctor', nurse: 'care', lab: 'lab', pharmacy: 'pill', billing: 'bill', insurance: 'shield', insurer: 'shield', support: 'help', family: 'family', reception: 'staff', admin: 'setup', chairman: 'chart', board: 'vote' };
+
+@Component({ selector: 'sc-mark', template: `<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 28 28" aria-hidden="true"><path d="M7 26V17L19 9V2" stroke="#FFC531" stroke-width="6" fill="none" stroke-linejoin="round" /></svg>` })
 export class Mark { readonly size = input(28); }
 
 /** How long something has waited, and whether that is too long. */
@@ -45,7 +58,7 @@ export class Mark { readonly size = input(28); }
 export class Wait extends View { readonly from = input.required<number>(); readonly limit = input<number | null>(null); protected readonly min = computed(() => this.since(this.from())); protected readonly late = computed(() => !!this.limit() && this.min() > this.limit()!); }
 
 @Component({ selector: 'sc-page', imports: [Icon], host: { class: 'page', '[class.narrow]': 'narrow()' }, template: `
-  @if (heading()) {<header class="row between wrap"><div class="row tight">@if (back()) {<button class="icon" type="button" aria-label="Back" (click)="goBack.emit()"><sc-icon name="back" /></button>}<h1 class="title w6">{{ heading() }}</h1></div><div class="row wrap"><ng-content select="[aside]" /></div></header>}
+  @if (heading()) {<header class="row between wrap"><svg class="bow" viewBox="0 0 390 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V8Q195 38 390 8V27Z" fill="currentColor" /></svg><div class="row tight">@if (back()) {<button class="icon" type="button" aria-label="Back" (click)="goBack.emit()"><sc-icon name="back" /></button>}<h1 class="title w6">{{ heading() }}</h1></div><div class="row wrap"><ng-content select="[aside]" /></div></header>}
   <ng-content />` })
 export class Page { readonly heading = input<string>(); readonly narrow = input(false); readonly back = input(false); readonly goBack = output<void>(); }
 

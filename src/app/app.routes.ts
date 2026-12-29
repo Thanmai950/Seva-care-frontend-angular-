@@ -14,7 +14,8 @@ const allowed = (route: ActivatedRouteSnapshot) => { const s = inject(Session); 
 const welcome = () => import('./features/welcome/welcome').then(m => m.Welcome);
 export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [start], loadComponent: welcome },
-  { path: 'signin', canActivate: [start], loadComponent: welcome, data: { signin: true } },
+  { path: 'signin', canActivate: [start], loadComponent: () => import('./features/welcome/sign-in').then(m => m.SignIn) },
+  { path: 'record', loadComponent: () => import('./features/life/open-record').then(m => m.OpenRecord) },
   {
     path: '', canActivate: [signedIn], canActivateChild: [allowed], loadComponent: () => import('./features/shell/shell').then(m => m.Shell),
     children: [
@@ -23,6 +24,7 @@ export const routes: Routes = [
       { path: 'home', loadComponent: () => import('./features/patient/home').then(m => m.Home) },
       { path: 'bill', loadComponent: () => import('./features/billing/my-bill').then(m => m.MyBill) },
       { path: 'care', loadComponent: () => import('./features/patient/care').then(m => m.Care) },
+      { path: 'life', loadComponent: () => import('./features/life/my-life').then(m => m.MyLife) },
       { path: 'help', loadComponent: () => import('./features/patient/help').then(m => m.Help) },
       { path: 'family', loadComponent: () => import('./features/patient/family').then(m => m.Family) },
       // Care

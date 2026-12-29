@@ -1,16 +1,17 @@
 :host { display: flex; flex-direction: column; height: 100dvh; }
 main { flex: 1; min-width: 0; overflow: auto; position: relative; } main:focus { outline: 0; }
-.skip { position: absolute; left: 8px; top: -60px; background: #fff; color: var(--ink); padding: 12px 16px; z-index: 5; border-radius: 10px; } .skip:focus { top: 8px; }
-.side { background: var(--plum); padding: max(4px, env(safe-area-inset-top)) 4px 4px 16px; } .big, .who { display: none; }
+.skip { position: absolute; left: 8px; top: -60px; background: #fff; color: var(--ink); padding: 12px 16px; z-index: 5; border-radius: 12px; } .skip:focus { top: 8px; }
+.side { background: var(--brand); padding: max(10px, env(safe-area-inset-top)) 10px 10px 16px; } .big, .who, .name, .logo { display: none; } .me { flex: 1; min-width: 0; }
 .cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a, .bar button { text-decoration: none; }
-.bar { display: flex; border-top: 1px solid var(--hair); background: #fff; padding-bottom: env(safe-area-inset-bottom); }
-.bar > * { flex: 1; min-width: 0; min-height: 58px; border-top: 4px solid transparent; border-radius: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: var(--small); font-weight: 500; line-height: 1.3; color: var(--ink2); }
-.bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar [aria-current] { border-color: var(--line); color: var(--plum); font-weight: 600; } .bar [aria-current] sc-icon { color: var(--plum); }
+.bar { display: flex; background: #fff; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); box-shadow: 0 -6px 20px rgb(22 64 160 / .08); position: relative; }
+.bar > * { flex: 1; min-width: 0; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ink2); }
+.bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar sc-icon { padding: 3px 14px; border-radius: 14px; } .bar [aria-current] { color: var(--brand-dark); font-weight: 800; } .bar [aria-current] sc-icon { color: #fff; background: var(--brand); }
 @media (min-width: 900px) {
-  :host { flex-direction: row; } .bar, .phone { display: none; }
-  .side { width: 232px; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 20px; } .brand { padding-left: 8px; font-size: var(--lead); line-height: 1.2; }
-  .big { display: flex; flex-direction: column; gap: 16px; flex: 1; overflow: auto; margin: 0 -4px; padding: 4px; } .big div { display: flex; flex-direction: column; gap: 4px; } .big p { padding: 0 12px 4px; }
-  .big a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 12px; border-radius: 10px; color: #fff; font-weight: 500; } .big a sc-icon { color: var(--plum-soft); } .big a:hover { background: rgb(255 255 255 / .06); } .big [aria-current] { background: var(--plum-light); } .big [aria-current] sc-icon { color: var(--line); }
-  .who { display: flex; padding: 12px; border-radius: 10px; border: 1px solid #6b4563; } .who:hover { background: var(--plum-light); }
+  :host { flex-direction: row; } .bar, .phone { display: none; } .name { display: block; } .logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: var(--night); flex: none; }
+  .side { width: 244px; padding: 20px 14px 14px; display: flex; flex-direction: column; gap: 20px; } .brand { font-size: 17px; line-height: 1.2; }
+  .big { display: flex; flex-direction: column; gap: 16px; flex: 1; overflow: auto; margin: 0 -4px; padding: 4px; } .big div { display: flex; flex-direction: column; gap: 4px; } .big p { padding: 0 14px 4px; }
+  .big a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px; border-radius: 14px; color: #fff; font-weight: 600; } .big a sc-icon { color: var(--on-brand); } .big a:hover { background: var(--brand-dark); } .big [aria-current], .big [aria-current]:hover { background: #fff; color: var(--brand-dark); font-weight: 700; } .big [aria-current] sc-icon { color: var(--brand); }
+  .who { display: flex; padding: 10px; border-radius: 16px; background: var(--brand-dark); } .who:hover { background: var(--night); }
 }
+@media (max-width: 899px) { main ::ng-deep sc-first-time { display: block; background: var(--brand); padding: 2px 12px 8px; } main ::ng-deep sc-first-time:not(:has(.strip)) { display: none; } main ::ng-deep sc-first-time .strip { border: 0; border-radius: 16px; } }

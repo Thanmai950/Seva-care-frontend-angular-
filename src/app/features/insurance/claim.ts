@@ -27,7 +27,7 @@ export class ClaimPapers extends View {
 }
 
 /** One claim: the next step on the left, its papers and history on the right. */
-@Component({ selector: 'sc-claim', imports: [UI, ClaimLog, ClaimPapers], template: `<sc-page [heading]="x().visit.patient.name" [back]="true" (goBack)="app.go('claims')"><div class="columns even"><div class="stack">
+@Component({ selector: 'sc-claim', imports: [UI, ClaimLog, ClaimPapers], template: `<sc-page [heading]="x().visit.patient.name" [back]="true" (goBack)="app.go('claims')"><div class="columns even"><div class="stack loose">
   <div><p class="w6">{{ x().insurer }}{{ x().tpa ? ', through ' + x().tpa : '' }}</p><p class="muted">Policy {{ x().policyNo }}. Cover left {{ rupees(x().sumLeft) }}. {{ join(x().visit.reason, x().visit.bed?.number) }}</p>@if (x().clock_at) {<sc-wait [from]="x().clock_at" [limit]="x().clock_min" />}</div>
   <div class="row wrap wide"><div><p class="small muted">Bill so far</p><p class="title w6 num">{{ rupees(x().total) }}</p></div><div><p class="small muted">Policy should pay</p><p class="title w6 num">{{ rupees(x().expected) }}</p></div></div>
   @if (x().query) {<div class="card stack"><p class="w6">The insurer asks</p><p>{{ x().query }}</p><sc-field label="Reply" [many]="true" [(value)]="text" /><button sc [full]="true" [off]="!text().trim()" [busy]="do.busy()" (click)="ok(do.run('claim.reply', { id: x().id, text: text() }, 'Reply recorded'))">Mark as replied</button></div>}

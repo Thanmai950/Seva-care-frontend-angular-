@@ -9,7 +9,7 @@ export interface Share { id: string; amount: number }
 
 /** What the insurer pays and what the family pays, as one bar with both numbers under it. */
 @Component({ selector: 'sc-split-bar', imports: [UI], host: { class: 'stack tight' }, template: `<div class="share-bar" aria-hidden="true">@if (insurer() > 0) {<i class="insurer" [style.flex-grow]="insurer()"></i>}<i [style.flex-grow]="you() > 0 ? you() : 0"></i></div>
-  <div class="row top between"><div><p class="row tight muted"><sc-dot who="insurance" />{{ t('insurancePays') }}</p><p class="w6 num">{{ rupees(insurer()) }}</p></div><div class="end"><p class="row tight muted"><sc-dot who="family" />{{ t('youPay') }}</p><p class="w6 num">{{ rupees(you()) }}</p></div></div>` })
+  <div class="row top between"><div><p class="row tight muted"><sc-dot [little]="true" who="insurance" />{{ t('insurancePays') }}</p><p class="w6 num">{{ rupees(insurer()) }}</p></div><div class="end"><p class="row tight muted"><sc-dot [little]="true" who="family" />{{ t('youPay') }}</p><p class="w6 num">{{ rupees(you()) }}</p></div></div>` })
 export class SplitBar extends View { readonly insurer = input.required<number>(); readonly you = input.required<number>(); }
 
 /** Pays a share, an advance or the whole bill. The app never sees card details: the payment page belongs to the payment company. */

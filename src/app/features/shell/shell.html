@@ -1,8 +1,9 @@
 <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to the page</a>
 <header class="side dark">
-  <div class="row tight brand"><sc-mark [size]="24" /><span class="w6 white grow">{{ app.info()?.hospital }}</span><sc-bell (open)="open.set('notices')" /><button class="icon dark phone" type="button" aria-label="Your account" (click)="open.set('menu')"><sc-icon name="menu" /></button></div>
+  <div class="row tight brand"><span class="logo"><sc-mark [size]="24" /></span><span class="w6 white grow name">{{ app.info()?.hospital }}</span>
+    <button class="me phone row tight" type="button" (click)="open.set('menu')"><sc-face [name]="app.me()?.name ?? ''" [size]="44" /><span class="grow"><span class="lead w6 white cut">{{ app.me()?.name }}</span><span class="small soft cut">{{ under() }}</span></span><span class="visually-hidden">your account</span></button><sc-bell (open)="open.set('notices')" /></div>
   <nav class="big" aria-label="Main">@for (g of groups(); track g.name) {<div>@if (g.name) {<p class="small soft">{{ g.name }}</p>}@for (x of g.tabs; track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" /><span>{{ x.label }}</span></a>}</div>}</nav>
-  <button class="who row between" type="button" (click)="open.set('menu')"><span class="grow"><span class="w5 white cut">{{ app.me()?.name }}</span>@if (app.hat(); as h) {<span class="small soft cut">{{ hatName(h) }}</span>}</span><sc-icon name="menu" [size]="18" class="white" /></button>
+  <button class="who row" type="button" (click)="open.set('menu')"><sc-face [name]="app.me()?.name ?? ''" [size]="42" /><span class="grow"><span class="w5 white cut">{{ app.me()?.name }}</span>@if (app.hat(); as h) {<span class="small soft cut">{{ hatName(h) }}</span>}</span><sc-icon name="menu" [size]="18" class="white" /></button>
 </header>
 <main #main id="main" tabindex="-1"><sc-connection /><sc-first-time (open)="open.set('guide')" /><router-outlet /></main>
 @if (tabs().length > 1) {<nav class="bar" aria-label="Main">@for (x of bar(); track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" /><span>{{ x.label }}</span></a>}@if (rest().length) {<button type="button" [attr.aria-current]="inRest() || null" (click)="open.set('more')"><sc-icon name="more" /><span>{{ t('more') }}</span></button>}</nav>}
@@ -11,6 +12,7 @@
   @case ('more') {<sc-sheet [heading]="t('more')" (closed)="open.set(null)"><div class="list">@for (x of rest(); track x.key) {<a [routerLink]="'/' + x.key" (click)="open.set(null)"><sc-icon [name]="x.icon" /><span class="w5">{{ x.label }}</span></a>}</div></sc-sheet>}
   @case ('guide') {<sc-guide (closed)="open.set(null)" />}
   @case ('notices') {<sc-notices (closed)="open.set(null)" />}
+  @case ('password') {<sc-sheet [heading]="app.me()?.password ? 'Change password' : 'Set a password'" (closed)="open.set(null)"><sc-password (done)="open.set(null)" /></sc-sheet>}
   @case ('menu') {
     <sc-sheet [heading]="app.me()?.name ?? ''" (closed)="open.set(null)">
       @if (app.hats().length > 1) {<div class="stack tight"><p class="small w5 muted">Use the app as</p>@for (h of app.hats(); track h.key) {<button [sc]="h.key === app.hat()?.key ? 'main' : 'plain'" [full]="true" (click)="wear(h)">{{ hatName(h) }}</button>}</div>}
@@ -18,6 +20,7 @@
       @if (app.hat()?.type === 'staff') {<p class="small muted">Tasks and the journey are translated. Desk screens are in English.</p>}
       <sc-toggle [label]="t('biggerText')" [value]="app.big()" (valueChange)="app.setBig($event)" />
       @if (app.hat()) {<button sc="plain" icon="help" [full]="true" (click)="open.set('guide')">{{ t('howItWorks') }}</button>}
+      <button sc="plain" icon="lock" [full]="true" (click)="open.set('password')">{{ app.me()?.password ? 'Change password' : 'Set a password' }}</button>
       @if (app.waiting().length) {<sc-sure kind="plain" icon="out" [full]="true" [label]="t('signOut')" [sure]="'Sign out and lose ' + app.waiting().length + ' not sent'" (done)="leave()" />} @else {<button sc="plain" icon="out" [full]="true" (click)="leave()">{{ t('signOut') }}</button>}
       <p class="small faint">{{ product }}</p>
     </sc-sheet>

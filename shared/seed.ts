@@ -19,6 +19,8 @@ const STAFF: [key: string, name: string, role: string, title?: string, dept?: st
   ['pharmacy', 'Ravi Teja', 'pharmacy', 'Pharmacist'], ['lab', 'Anita Das', 'lab', 'Lab technician'], ['support', 'Manju Gowda', 'support', 'Ward support'],
   ['chairman', 'Raghunath Pai', 'chairman', 'Chairman'], ['board2', 'Zubeda Merchant', 'board', 'Board member'], ['board3', 'Thomas Kurian', 'board', 'Board member'],
 ];
+/** Sample phone numbers that are easy to type, one for every kind of login. The code is always DEMO_CODE. */
+const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3'].map((k, i) => [k, String(9000000001 + i)]));
 const WARDS: [ward: string, prefix: string, category: string, rupees: number, count: number][] = [['General ward', 'G', 'general', 1800, 8], ['Twin sharing', 'T', 'twin', 3500, 6], ['Private rooms', 'P', 'private', 6500, 5], ['Intensive care', 'I', 'icu', 12000, 4]];
 
 export async function seed(store: Store, now: number) {
@@ -35,8 +37,8 @@ export async function seed(store: Store, now: number) {
   };
 
   let n = 0;
-  const user = async (key: string, name: string, role: string | null, title?: string, dept?: string, phone?: string) => {
-    const u = await store.insert('users', { id: newId(), phone: phone ?? '90000000' + String(10 + n), name, role, title: title ?? null, dept: dept ?? null, created_at: now - 100 * DAY + n++ }); ids.set(key, u.id); return u;
+  const user = async (key: string, name: string, role: string | null, title?: string, dept?: string, phone = PHONES[key]) => {
+    const u = await store.insert('users', { id: newId(), phone, name, role, title: title ?? null, dept: dept ?? null, created_at: now - 100 * DAY + n++ }); ids.set(key, u.id); return u;
   };
   for (const s of STAFF) await user(...s);
   await store.insert('settings', { id: 'hospital', name: 'Rekha Hospital', kind: 'large', phone: '080 4000 0100', address: '14 Lake Road, Bengaluru', parts: [...PARTS], departments: ['Surgery', 'General medicine', 'Children', 'Heart'], theatres: ['Theatre 1', 'Theatre 2'], approve_above: 50000_00, done_at: now - 100 * DAY });
@@ -46,21 +48,23 @@ export async function seed(store: Store, now: number) {
   const beds: Record<string, string> = {};
   for (const [ward, prefix, category, rupees, count] of WARDS) for (let i = 1; i <= count; i++) { const b = await store.insert('beds', { id: newId(), ward, number: `${prefix}${String(i).padStart(2, '0')}`, category, rate: rupees * 100, status: 'free' }); beds[b.number] = b.id; }
 
-  const person = async (key: string, name: string, dob: string, sex: string, phone: string, x: { blood?: string; allergies?: string[] } = {}, login = true) => {
+  const person = async (key: string, name: string, dob: string, sex: string, phone: string, x: { blood?: string; allergies?: string[]; days?: number } = {}, login = true) => {
     if (login) await user(key, name, null, undefined, undefined, phone);
-    const p = await at(60 * 24 * 6, 'reception', 'patient.create', { name, phone, dob, sex, blood: x.blood, allergies: x.allergies ?? [] }); ids.set('p:' + key, p.id); return p.id as string;
+    const p = await at(60 * 24 * (x.days ?? 6), 'reception', 'patient.create', { name, phone, dob, sex, blood: x.blood, allergies: x.allergies ?? [] }); ids.set('p:' + key, p.id); return p.id as string;
   };
-  const suresh = await person('suresh', 'Suresh Kumar', '1968-04-12', 'male', '9845000101', { blood: 'B+', allergies: ['penicillin'] });
-  await user('divya', 'Divya Suresh', null, undefined, undefined, '9845000102');
-  await user('arun', 'Arun Suresh', null, undefined, undefined, '9845000103');
-  const asha = await person('asha', 'Asha Menon', '1990-09-02', 'female', '9845000104', { blood: 'O+' });
+  const suresh = await person('suresh', 'Suresh Kumar', '1968-04-12', 'male', PHONES.suresh, { blood: 'B+', allergies: ['penicillin'], days: 400 });
+  await user('divya', 'Divya Suresh', null, undefined, undefined, PHONES.divya);
+  await user('arun', 'Arun Suresh', null, undefined, undefined, PHONES.arun);
+  const asha = await person('asha', 'Asha Menon', '1990-09-02', 'female', PHONES.asha, { blood: 'O+', days: 400 });
   const others: [string, string, string, string][] = [['Gopal Hegde', '1955-01-20', 'male', 'G03'], ['Rukmini Bai', '1949-07-08', 'female', 'G05'], ['Faisal Khan', '1982-11-30', 'male', 'T01'], ['Mary D’Souza', '1974-03-15', 'female', 'I02'], ['Harish Patil', '1991-06-25', 'male', 'T04']];
+
+  await earlier(at, now, { suresh, asha, drarjun: ids.get('drarjun')! });
 
   // Suresh: surgery three days ago, insured, in a room above his policy's daily limit, waiting for the insurer.
   const D = 60 * 24;
   const v = await at(3 * D + 200, 'reception', 'visit.admit', { patientId: suresh, bedId: beds.P02, doctorId: ids.get('drmeera'), reason: 'Acute appendicitis', policy: { insurer: 'Suraksha General Insurance', tpa: 'MedAssist TPA', number: 'SGI-44820917', sumLeft: 500000_00, roomCap: 5000_00, proportionate: true, copay: 10 } });
-  await at(3 * D + 199, 'suresh', 'family.save', { patientId: suresh, name: 'Divya Suresh', phone: '9845000102', relation: 'Daughter', canMedical: true, canPay: true });
-  await at(3 * D + 198, 'suresh', 'family.save', { patientId: suresh, name: 'Arun Suresh', phone: '9845000103', relation: 'Son', canMedical: false, canPay: true });
+  await at(3 * D + 199, 'suresh', 'family.save', { patientId: suresh, name: 'Divya Suresh', phone: PHONES.divya, relation: 'Daughter', canMedical: true, canPay: true });
+  await at(3 * D + 198, 'suresh', 'family.save', { patientId: suresh, name: 'Arun Suresh', phone: PHONES.arun, relation: 'Son', canMedical: false, canPay: true });
   const [claim] = await store.find('claims', { visit_id: v.id });
   await at(3 * D + 180, 'insurance', 'claim.send', { id: claim.id, amount: 90000_00 });
   await at(3 * D + 142, 'insurance', 'claim.approve', { id: claim.id, amount: 80000_00, reference: 'PA-7731' });
@@ -142,6 +146,8 @@ export async function seed(store: Store, now: number) {
   const [stone] = await store.find('visits', { reason: 'Kidney stone' });
   await store.insert('operations', { id: newId(), visit_id: stone.id, patient_id: stone.patient_id, doctor_id: ids.get('drmeera'), theatre: 'Theatre 1', name: 'Kidney stone removal', code: 'stone', start_at: Math.min(Math.ceil((now + 90 * MIN) / (30 * MIN)) * 30 * MIN, Date.parse(dayOf(now) + 'T23:30:00+05:30')), minutes: 75, status: 'planned', checks: ['identity', 'consent'], created_at: now - 20 * MIN });
 
+  await lifetimes(store, now, ids.get('reception')!);
+
   // Work from earlier days was finished at the time.
   for (const t of await store.find('tasks', { status: 'open' })) if (t.created_at < now - 60 * MIN) {
     await store.update('tasks', t.id, { status: 'done', taken_by: ids.get(t.role === 'doctor' ? 'drmeera' : t.role), taken_at: t.created_at + 3 * MIN, done_at: t.created_at + 11 * MIN });
@@ -151,6 +157,63 @@ export async function seed(store: Store, now: number) {
   await store.insert('tasks', { id: newId(), bed_id: beds.T06, kind: 'bed_cleaning', place: 'Twin sharing, T06', role: 'support', status: 'open', limit_min: 30, created_at: now - 14 * MIN });
   // Sign-ins made while building the sample data are closed again.
   for (const s of await store.find('sessions')) await store.update('sessions', s.id, { expires_at: 0 });
+}
+
+/** Finished visits from earlier in the year, made by the same steps as any other visit. */
+async function earlier(at: At, now: number, x: { suresh: string; asha: string; drarjun: string }) {
+  type Past = [days: number, who: string, reason: string, diagnosis: string, advice: string, tests: [code: string, result: string, plain: string, flagged: boolean][], medicines: [code: string, times: string[], days: number, food: 'before' | 'after' | 'any'][]];
+  const past: Past[] = [
+    [330, x.suresh, 'Yearly health check', 'Healthy for his age. Cholesterol a little high', 'Walk for half an hour every day and eat less fried food. Come back in a year.', [['lipid', 'Total cholesterol 228 mg/dL (below 200). LDL 148 mg/dL (below 130). HDL 44 mg/dL', 'Cholesterol is a little high. Food and walking can bring it down', true], ['sugar', 'Fasting 96 mg/dL (70 to 100)', 'Your sugar is normal', false], ['ecg', 'Normal rhythm, 74 per minute', 'Your heart rhythm is normal', false]], []],
+    [150, x.suresh, 'Knee pain after a long walk', 'Strained knee, no fracture', 'Rest the knee for a week. Use an ice pack for ten minutes, twice a day.', [], [['para650', ['09:00', '21:00'], 5, 'after']]],
+    [240, x.asha, 'Tiredness for a month', 'Mild anaemia from low iron', 'Eat green leaves, dates and lentils. Take the iron tablets you were given for three months.', [['cbc', 'Haemoglobin 10.4 g/dL (12 to 15). White cells 6,900 per µL. Platelets 2.8 lakh', 'Your blood is a little low in iron. This explains the tiredness', true]], []],
+    [120, x.asha, 'Iron check after three months', 'Anaemia has healed', 'The iron level is good again. You can stop the tablets.', [['cbc', 'Haemoglobin 12.9 g/dL (12 to 15). White cells 7,100 per µL. Platelets 2.6 lakh', 'Your blood count is normal now', false]], []],
+    [45, x.asha, 'Stomach burning at night', 'Acidity', 'Eat dinner two hours before sleeping and avoid spicy food for two weeks.', [], [['panto40', ['07:00'], 14, 'before']]],
+  ];
+  for (const [days, patientId, reason, diagnosis, advice, tests, medicines] of past) {
+    const D = days * 24 * 60, v = await at(D + 60, 'reception', 'visit.book', { patientId, doctorId: x.drarjun, date: dayOf(now - (D + 60) * MIN), reason });
+    await at(D + 60, 'reception', 'visit.arrive', { visitId: v.id }); await at(D + 40, 'drarjun', 'opd.call', { visitId: v.id });
+    const orders: [string, string, string, boolean][] = [], tablets: string[] = [];
+    for (const [code, result, plain, flagged] of tests) orders.push([(await at(D + 35, 'drarjun', 'order.add', { visitId: v.id, code })).order.id, result, plain, flagged]);
+    for (const [code, times, n, food] of medicines) tablets.push((await at(D + 34, 'drarjun', 'order.add', { visitId: v.id, code, dose: '1', times, days: n, food })).order.id);
+    await at(D + 30, 'drarjun', 'opd.finish', { visitId: v.id, diagnosis, advice });
+    for (const [id, result, plain, flagged] of orders) { await at(D + 20, 'lab', 'order.take', { id }); await at(D + 5, 'lab', 'order.result', { id, result, plain, flagged }); }
+    for (const id of tablets) await at(D + 10, 'pharmacy', 'order.dispense', { id });
+    const { bill, patient } = await at(D, 'billing', 'bill', { visitId: v.id });
+    if (bill.due > 0) await at(D, 'billing', 'pay.desk', { visitId: v.id, amount: bill.due, method: 'upi', payer: patient.name });
+  }
+}
+
+/** Health events from other hospitals, back to the day of birth. Every hospital and event is invented. */
+type Event = [day: string, kind: string, title: string, detail: string, place: string, doctor?: string];
+const LIVES: Record<string, Event[]> = {
+  'Asha Menon': [
+    ['1990-09-02', 'birth', 'Born, 2.9 kg', 'Birth certificate number KL-1990-20418. Mother: Radha Menon. Father: Mohan Menon', 'Mother Care Hospital, Kochi', 'Dr Susan Varghese'],
+    ['1990-09-04', 'vaccine', 'BCG and first polio drops', 'Given two days after birth', 'Mother Care Hospital, Kochi'], ['1990-12-10', 'vaccine', 'DPT and polio, all three doses', 'October, November and December 1990', 'City Health Centre, Kochi'],
+    ['1991-06-15', 'vaccine', 'Measles vaccine', 'Given at nine months', 'City Health Centre, Kochi'], ['1998-03-21', 'visit', 'Chickenpox', 'Healed at home in ten days', 'City Health Centre, Kochi', 'Dr K. Balan'],
+    ['2006-07-11', 'vaccine', 'Tetanus booster', 'School health camp', 'City Health Centre, Kochi'], ['2009-08-19', 'stay', 'Broken left arm', 'X-ray and plaster for six weeks. Healed fully', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das'],
+    ['2014-02-03', 'visit', 'Migraine', 'Comes with little sleep. Rest in a dark room helps', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das'], ['2017-11-28', 'operation', 'Wisdom tooth removed', 'Lower right. No problems after', 'Smile Dental Care, Bengaluru'],
+    ['2021-06-08', 'vaccine', 'COVID vaccine, first dose', 'Covishield', 'City Health Centre, Bengaluru'], ['2021-09-02', 'vaccine', 'COVID vaccine, second dose', 'Covishield', 'City Health Centre, Bengaluru'],
+    ['2024-05-16', 'test', 'Vitamin D test', '17 ng/mL (30 to 100). Low. Vitamin D once a week for eight weeks', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das'], ['2025-01-20', 'test', 'Thyroid test', 'TSH 2.1 mIU/L (0.4 to 4.0). Normal', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das'],
+  ],
+  'Suresh Kumar': [
+    ['1968-04-12', 'birth', 'Born, 3.1 kg', 'Birth certificate number KA-1968-00731. Mother: Kamala Bai. Father: Ramesh Kumar', 'Government Hospital, Mysuru'], ['1968-05-20', 'vaccine', 'BCG and smallpox vaccines', 'Card kept by the family', 'Government Hospital, Mysuru'],
+    ['1979-08-05', 'stay', 'Typhoid fever', 'Eight days in hospital. Healed fully', 'Government Hospital, Mysuru'], ['1986-01-17', 'visit', 'Broken wrist, cricket', 'Right wrist, plaster for five weeks', 'Government Hospital, Mysuru'],
+    ['1999-10-03', 'visit', 'Allergic to penicillin', 'Rash and swelling one hour after an amoxicillin tablet. Must not take penicillin again', 'Green Cross Hospital, Bengaluru', 'Dr P. Kulkarni'],
+    ['2012-06-22', 'test', 'Full health check', 'Sugar and kidneys normal. Blood pressure 134/86', 'Green Cross Hospital, Bengaluru', 'Dr P. Kulkarni'], ['2019-03-09', 'operation', 'Hernia repair', 'Right side, went home the next day', 'Green Cross Hospital, Bengaluru', 'Dr Anil Shah'],
+    ['2021-04-14', 'vaccine', 'COVID vaccine, first dose', 'Covishield', 'City Health Centre, Bengaluru'], ['2021-07-10', 'vaccine', 'COVID vaccine, second dose', 'Covishield', 'City Health Centre, Bengaluru'], ['2022-05-02', 'vaccine', 'COVID vaccine, booster', 'Covishield', 'City Health Centre, Bengaluru'],
+  ],
+  'Prakash Iyer': [['1977-02-11', 'birth', 'Born, 3.0 kg', 'Birth certificate on file', 'Railway Hospital, Chennai'], ['2018-09-12', 'visit', 'Diabetes found', 'Fasting sugar 168 mg/dL. Metformin started', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das'], ['2025-12-04', 'test', 'HbA1c, three-month sugar', '7.4% (goal below 7%)', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das']],
+  'Shabana Khan': [['1988-12-01', 'birth', 'Born, 2.7 kg', 'Birth certificate on file', 'City Maternity Home, Hyderabad'], ['2016-04-18', 'stay', 'Birth of a son', 'Normal delivery, both well', 'Mother Care Hospital, Bengaluru']],
+  'Naveen Bhat': [['1996-05-19', 'birth', 'Born, 3.2 kg', 'Birth certificate on file', 'District Hospital, Udupi'], ['2004-11-02', 'visit', 'Asthma as a child', 'Inhaler until 2010. No attacks since', 'District Hospital, Udupi']],
+  'Gopal Hegde': [['1955-01-20', 'birth', 'Born at home', 'Date from the school certificate', 'Sirsi, Karnataka'], ['2011-02-27', 'visit', 'High blood pressure found', 'Amlodipine 5 mg, one every morning', 'Green Cross Hospital, Bengaluru'], ['2023-12-15', 'vaccine', 'Flu vaccine', 'Yearly', 'City Health Centre, Bengaluru']],
+  'Rukmini Bai': [['1949-07-08', 'birth', 'Born at home', 'Date from the ration card', 'Hassan, Karnataka'], ['2015-08-30', 'operation', 'Cataract surgery, both eyes', 'Sees well without glasses', 'Drishti Eye Hospital, Bengaluru'], ['2022-01-11', 'test', 'Bone density scan', 'Weak bones. Calcium and vitamin D advised', 'Green Cross Hospital, Bengaluru']],
+  'Faisal Khan': [['1982-11-30', 'birth', 'Born, 3.4 kg', 'Birth certificate on file', 'Government Hospital, Mysuru'], ['2013-07-07', 'visit', 'Allergic to ibuprofen', 'Breathing trouble after one tablet. Must avoid painkillers of this kind', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das']],
+  'Mary D’Souza': [['1974-03-15', 'birth', 'Born, 2.8 kg', 'Birth certificate on file', 'St Anne’s Hospital, Mangaluru'], ['2020-10-21', 'stay', 'Heart attack', 'One stent placed. Follow-up every six months', 'Green Cross Hospital, Bengaluru', 'Dr Anil Shah']],
+  'Harish Patil': [['1991-06-25', 'birth', 'Born, 3.1 kg', 'Birth certificate on file', 'District Hospital, Hubballi'], ['2022-08-13', 'visit', 'First kidney stone', '4 mm, passed on its own', 'Lakeside Clinic, Bengaluru', 'Dr Rohan Das']],
+  'Latha Rao': [['1971-10-10', 'birth', 'Born, 2.9 kg', 'Birth certificate on file', 'Government Hospital, Mysuru'], ['2008-05-05', 'operation', 'Gall bladder removed', 'Keyhole surgery', 'Green Cross Hospital, Bengaluru']],
+};
+async function lifetimes(store: Store, now: number, by: string) {
+  for (const p of await store.find('patients')) for (const [day, kind, title, detail, place, doctor] of LIVES[p.name] ?? []) await store.insert('records', { id: newId(), patient_id: p.id, day, kind, title, detail, place, doctor: doctor ?? null, by_id: p.user_id ?? by, created_at: now - 5 * DAY });
 }
 
 type At = (ago: number, who: string, name: keyof typeof actions, input?: object) => Promise<any>;

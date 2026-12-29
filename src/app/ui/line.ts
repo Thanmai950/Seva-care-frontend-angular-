@@ -4,7 +4,7 @@ import { Icon, Wait } from './basics';
 import { View } from './view';
 
 export const stepWord = (key: string) => (key === 'care' ? 'careStep' : key);
-const COLOURS: Record<string, string> = { reception: '#35152F', doctor: '#1F5FD1', nurse: '#D13B77', lab: '#7A45C2', pharmacy: '#138A4B', billing: '#A86A00', insurance: '#DE5A12', insurer: '#DE5A12', family: '#FFC61A', support: '#0C8A93' }, PALE = '#E2DBE0';
+const COLOURS: Record<string, string> = { reception: '#3B4F86', doctor: '#1657E8', nurse: '#D0306A', lab: '#7A4DE8', pharmacy: '#0B8457', billing: '#A86A00', insurance: '#D85A06', insurer: '#D85A06', family: '#FFB627', support: '#0B7F8E' }, PALE = '#DCE5F6';
 
 /**
  * The line on the floor. Finished steps run straight in their department's colour, the line turns
@@ -25,7 +25,7 @@ export class JourneyLine extends View {
   protected readonly fold = computed(() => this.past().length > 3 && this.past().length < this.steps().length);
   protected readonly stations = computed(() => {
     const s = this.steps(), list = [...(this.fold() && !this.all() ? this.past().slice(-1) : this.past()), ...s.filter(x => x['status'] === 'active'), ...s.filter(x => x['status'] === 'waiting')];
-    const colour = (x: Row) => (x['status'] === 'waiting' ? PALE : COLOURS[x['holder']] ?? '#35152F');
+    const colour = (x: Row) => (x['status'] === 'waiting' ? PALE : COLOURS[x['holder']] ?? '#3B4F86');
     return list.map((x, i): Row => ({ ...x, color: colour(x), from: i ? colour(list[i - 1]) : null, right: x['status'] !== 'done', bend: i > 0 && x['status'] !== 'done' && list[i - 1]['status'] === 'done' }));
   });
   protected took(x: Row) { const m = x['done_at'] && x['started_at'] ? Math.round((x['done_at'] - x['started_at']) / 60_000) : 0; return m > 1 && m < 2880 ? `, ${this.span(m)}` : ''; }

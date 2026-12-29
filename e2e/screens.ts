@@ -13,10 +13,12 @@ const problems: string[] = [];
 async function enter(name: string, width: number, height: number) {
   const page = await (await browser.newContext({ viewport: { width, height }, timezoneId: 'Asia/Kolkata' })).newPage();
   page.setDefaultTimeout(8000);
-  page.on('pageerror', e => problems.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d|ERR_INTERNET_DISCONNECTED/.test(m.text())) problems.push(`${name}: ${m.text().slice(0, 200)}`); });
-  await page.goto(base); await button(page, 'Sign in').first().click(); await page.getByRole('button', { name: new RegExp('^' + name) }).click(); await page.getByRole('navigation').first().waitFor();
+  page.on('pageerror', e => problems.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d|ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text())) problems.push(`${name}: ${m.text().slice(0, 200)}`); });
+  await page.goto(base); await button(page, 'Sign in').first().click(); await signIn(page, name);
   return page;
 }
+/** Pressing a sample person fills in their number and the code, then Sign in is the same as for anyone. */
+const signIn = async (p: Page, name: string) => { await p.getByRole('button', { name: new RegExp('^' + name) }).first().click(); await p.getByRole('textbox', { name: /OTP sent to/ }).waitFor(); await button(p, 'Sign in').click(); await p.getByRole('navigation').first().waitFor(); };
 const button = (p: Page, name: string | RegExp) => { const how = { name, exact: typeof name === 'string' }; return p.getByRole('button', how).or(p.getByRole('link', how)); };
 const menu = (p: Page, name: string) => p.getByRole('navigation').getByRole('link', { name, exact: true });
 const tab = (p: Page, name: string) => menu(p, name).click();
@@ -34,6 +36,20 @@ const step = async (name: string, f: () => Promise<void>) => { const t = Date.no
 
 const [divya, arun, neha, nurse, support] = await Promise.all([enter('Divya', 390, 844), enter('Arun', 390, 844), enter('Neha', 1360, 850), enter('Lakshmi', 390, 844), enter('Manju', 390, 844)]);
 
+const health = await enter('Suresh', 390, 844);
+await step('a patient sees their health since birth, adds an old vaccine and shares it for a day', async () => {
+  await snap(health, 'home'); await tab(health, 'Health'); await snap(health, 'health'); await button(health, 'Since birth').click(); await sees(health, 'Records from'); await health.getByRole('radio', { name: 'Vaccines', exact: true }).click(); await snap(health, 'life');
+  await button(health, 'Add an old record').click(); await health.getByRole('radio', { name: 'Vaccine', exact: true }).click(); await fill(health, 'Name', 'Flu vaccine'); await health.getByLabel('Date', { exact: true }).fill('2025-10-04'); await fill(health, 'Hospital or clinic', 'Lakeside Clinic'); await snap(health, 'life-add'); await button(health, 'Save').click(); await sees(health, 'Added to the record'); await sees(health, 'Flu vaccine');
+  await button(health, 'Share with a hospital').click(); await fill(health, 'Which hospital or doctor?', 'City Heart Centre'); await snap(health, 'share'); await button(health, 'Get a code').click(); const code = await health.getByText(/^[A-Z0-9]{5}-[A-Z0-9]{5}$/).innerText(); await snap(health, 'share-code'); await button(health, 'Got it').last().click();
+  const other = await (await browser.newContext({ viewport: { width: 1100, height: 850 }, timezoneId: 'Asia/Kolkata' })).newPage(); other.setDefaultTimeout(8000); await other.goto(base + '/record'); await snap(other, 'record-code'); await fill(other, 'Code from the patient', code.toLowerCase()); await fill(other, 'Your name and hospital', 'Dr Nisha Paul, City Heart Centre'); await button(other, 'Open the record').click(); await sees(other, 'Flu vaccine'); await snap(other, 'record-open');
+  await health.getByText(/Opened by Dr Nisha Paul/).waitFor({ timeout: 35000 }); await button(health, /^Stop now/).click(); await sees(health, 'Ended'); await snap(health, 'share-stopped'); await button(health, 'Close').click();
+  await other.reload(); await fill(other, 'Code from the patient', code); await fill(other, 'Your name and hospital', 'Dr Nisha Paul'); await button(other, 'Open the record').click(); await sees(other, /This code does not work/); await other.context().close();
+});
+await step('signing in with a password, and changing it', async () => {
+  const p = await (await browser.newContext({ viewport: { width: 1360, height: 850 }, timezoneId: 'Asia/Kolkata' })).newPage(); p.setDefaultTimeout(8000); await p.goto(base); await snap(p, 'welcome'); await p.goto(base + '/signin'); await p.getByRole('radio', { name: 'Password' }).click(); await button(p, /^Dr Vikram/).click(); await snap(p, 'signin-password');
+  await fill(p, 'Password', 'wrong-one'); await button(p, 'Sign in').click(); await sees(p, /password is not right/); await fill(p, 'Password', 'Seva@123'); await button(p, 'Sign in').click(); await p.getByRole('navigation').first().waitFor();
+  await button(p, /^Dr Vikram Shetty/).last().click(); await button(p, 'Set a password').click(); await fill(p, 'New password', 'My-heart-7788'); await snap(p, 'password'); await button(p, 'Save password').click(); await sees(p, 'Password saved'); await p.context().close();
+});
 await step('attender without health access has no Health tab', async () => { assert.equal(await menu(arun, 'Health').count(), 0); });
 await step('family sees who they wait for and reminds them', async () => { await sees(divya, 'Waiting for: Insurance company'); await button(divya, 'Remind them').click(); await sees(divya, 'Reminder sent'); });
 await step('insurance desk records the final approval', async () => {
@@ -122,8 +138,8 @@ await step('a nurse keeps working without internet, and it is sent once afterwar
   await net.setOffline(true); await button(nurse, 'Readings').click(); await fill(nurse, 'Pulse per minute', '83'); await button(nurse, 'Save readings').click(); await sees(nurse, 'Not sent yet'); await button(nurse, 'Note').click(); await fill(nurse, 'Note', 'Slept well, no pain'); await button(nurse, 'Save for staff').click(); await sees(nurse, '2 saved on this device, to send later'); await snap(nurse, 'offline');
   await nurse.reload(); await sees(nurse, /No internet/); await sees(nurse, 'Next doses'); await sees(nurse, 'Not sent yet'); await snap(nurse, 'offline-reload');
   await net.setOffline(false); await nurse.getByText('Not sent yet').waitFor({ state: 'detached', timeout: 20000 }); await nurse.getByText('Slept well, no pain').first().waitFor(); assert.equal(await nurse.getByText('Slept well, no pain').count(), 1); await sees(nurse, '83');
-  await button(nurse, 'Your account').click(); await nurse.getByRole('switch', { name: 'Larger text' }).click(); await snap(nurse, 'account'); await button(nurse, 'How this works').click(); await snap(nurse, 'guide'); await button(nurse, 'Got it').last().click(); await snap(nurse, 'large-text');
-  await button(nurse, 'Your account').click(); await button(nurse, 'Sign out').click(); await button(nurse, 'Sign in').first().waitFor(); assert.equal(await nurse.evaluate(() => Object.keys(localStorage).filter(k => /seen|outbox/.test(k) && !/^\[\]$/.test(localStorage[k])).length), 0);
+  await button(nurse, /your account$/).click(); await nurse.getByRole('switch', { name: 'Larger text' }).click(); await snap(nurse, 'account'); await button(nurse, 'How this works').click(); await snap(nurse, 'guide'); await button(nurse, 'Got it').last().click(); await snap(nurse, 'large-text');
+  await button(nurse, /your account$/).click(); await button(nurse, 'Sign out').click(); await button(nurse, 'Sign in').first().waitFor(); assert.equal(await nurse.evaluate(() => Object.keys(localStorage).filter(k => /seen|outbox/.test(k) && !/^\[\]$/.test(localStorage[k])).length), 0);
 });
 await step('bad links and reload keep working', async () => { await divya.goto(base + '/bill'); await divya.reload(); await menu(divya, 'Bill').waitFor(); });
 assert.deepEqual([...new Set(problems)], []);

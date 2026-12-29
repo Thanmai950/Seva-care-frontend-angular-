@@ -12,9 +12,9 @@ export interface Moving { id: string; date: string; doctor?: { id: string } | nu
   @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
   <button sc [full]="true" [off]="!doctor() || !day() || same()" [busy]="do.busy()" (click)="save()">{{ moving() ? 'Move the booking' : 'Get a token' }}</button>` })
 export class Book extends View {
-  readonly patientId = input.required<string>(); readonly moving = input<Moving>(); readonly done = output<void>();
+  readonly patientId = input.required<string>(); readonly moving = input<Moving>(); readonly start = input<string | null>(null); readonly done = output<void>();
   protected readonly do = doer(); protected readonly reason = signal('');
-  protected readonly doctor = linkedSignal<string | undefined, string | null>({ source: computed(() => this.moving()?.id), computation: () => untracked(() => this.moving()?.doctor?.id ?? null) }); protected readonly wanted = linkedSignal<string | undefined, string>({ source: computed(() => this.moving()?.id), computation: () => untracked(() => this.moving()?.date ?? this.today()) });
+  protected readonly doctor = linkedSignal<string | undefined, string | null>({ source: computed(() => this.moving()?.id), computation: () => untracked(() => this.moving()?.doctor?.id ?? this.start()) }); protected readonly wanted = linkedSignal<string | undefined, string>({ source: computed(() => this.moving()?.id), computation: () => untracked(() => this.moving()?.date ?? this.today()) });
   protected readonly doctors = computed(() => (this.app.info()?.doctors ?? []).map(d => [d.id, this.join(d.name, d.dept)] as const));
   protected readonly days = load('doctor.days', () => { const doctorId = this.doctor(); return doctorId ? { doctorId } : null; });
   protected readonly open = computed(() => (this.days.data() ?? []).filter(d => d.open).slice(0, 7).map(d => [d.day, d.day === this.today() ? 'Today' : this.dateLabel(d.day)] as const));

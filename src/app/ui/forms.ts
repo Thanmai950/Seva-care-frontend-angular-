@@ -10,12 +10,12 @@ const nextId = () => `f${++count}`;
   <label [for]="id">{{ label() }}</label>
   <div class="box" [class.tall]="many()">@if (icon()) {<sc-icon [name]="icon()!" [size]="20" />}@if (prefix()) {<span class="muted">{{ prefix() }}</span>}
     @if (many()) {<textarea [id]="id" rows="3" [value]="value()" [attr.maxlength]="max()" [attr.aria-describedby]="hint() ? id + 'h' : null" (input)="value.set($any($event.target).value)"></textarea>}
-    @else {<input [id]="id" [type]="keys() === 'tel' ? 'tel' : 'text'" [value]="value()" [attr.inputmode]="keys()" [attr.maxlength]="max()" [attr.autocomplete]="auto()" [attr.aria-describedby]="hint() ? id + 'h' : null" (input)="typed($any($event.target))" />}</div>
+    @else {<input [id]="id" [type]="secret() ? 'password' : keys() === 'tel' ? 'tel' : 'text'" [value]="value()" [attr.inputmode]="keys()" [attr.maxlength]="max()" [attr.autocomplete]="auto()" [attr.aria-describedby]="hint() ? id + 'h' : null" (input)="typed($any($event.target))" />}</div>
   @if (hint()) {<p class="hint" [id]="id + 'h'">{{ hint() }}</p>}` })
 export class Field {
   protected readonly id = nextId();
   readonly label = input.required<string>(); readonly value = model.required<string>(); readonly hint = input<string>(); readonly keys = input<'text' | 'numeric' | 'decimal' | 'tel'>('text');
-  readonly many = input(false); readonly max = input<number>(); readonly auto = input('off'); readonly prefix = input<string>(); readonly icon = input<IconName>(); readonly upper = input(false);
+  readonly many = input(false); readonly max = input<number>(); readonly auto = input('off'); readonly prefix = input<string>(); readonly icon = input<IconName>(); readonly upper = input(false); readonly secret = input(false);
   /** Numbers stay numbers, whatever is pasted: commas and signs are taken out as the person types. */
   protected typed(box: HTMLInputElement) {
     const v = this.keys() === 'numeric' ? box.value.replace(/\D/g, '') : this.keys() === 'decimal' ? box.value.replace(/[^\d.]/g, '') : this.upper() ? box.value.toUpperCase() : box.value;
@@ -54,3 +54,11 @@ export class Checks {
 }
 @Component({ selector: 'sc-toggle', host: { class: 'row between toggle' }, template: `<div class="grow"><label class="w5" [for]="id">{{ label() }}</label>@if (hint()) {<p class="small muted">{{ hint() }}</p>}</div><input [id]="id" type="checkbox" role="switch" [checked]="value()" (change)="value.set($any($event.target).checked)" />` })
 export class Toggle { protected readonly id = nextId(); readonly label = input.required<string>(); readonly hint = input<string>(); readonly value = model.required<boolean>(); }
+
+/** Six boxes for the code from the phone. One real input lies over them, so pasting and filling from the message work. */
+@Component({ selector: 'sc-code', host: { class: 'field' }, template: `<label [for]="id">{{ label() }}</label><div class="six"><input [id]="id" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [value]="value()" [attr.aria-describedby]="hint() ? id + 'h' : null" (input)="typed($any($event.target))" />@for (i of [0, 1, 2, 3, 4, 5]; track i) {<span aria-hidden="true" [class.at]="value().length === i || (i === 5 && value().length === 6)" [class.full]="!!value()[i]">{{ value()[i] }}</span>}</div>@if (hint()) {<p class="hint" [id]="id + 'h'">{{ hint() }}</p>}`,
+  styles: `.six { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; max-width: 380px; } input { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 24px; } span { height: 54px; border-radius: 14px; background: var(--sky); border: 1px solid var(--edge); display: grid; place-items: center; font-size: 22px; font-weight: 800; } .full { background: #fff; } input:focus ~ .at { border: 2px solid var(--brand); }` })
+export class Code {
+  protected readonly id = nextId(); readonly label = input.required<string>(); readonly value = model.required<string>(); readonly hint = input<string>();
+  protected typed(box: HTMLInputElement) { box.value = box.value.replace(/\D/g, '').slice(0, 6); this.value.set(box.value); }
+}

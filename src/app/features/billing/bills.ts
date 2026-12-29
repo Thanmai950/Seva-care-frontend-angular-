@@ -11,7 +11,7 @@ import { Waiting } from './waiting';
 @Component({ selector: 'sc-bills', imports: [UI, BillView, RouterLink, Waiting], template: `
   @if (id(); as open) {<sc-bill-view [visitId]="open" [back]="true" [desk]="{ ready: ready() }" (goBack)="app.go('bills')" />} @else {<sc-page heading="Bills">@if (got.data(); as all) {
     @if (all.length > 6) {<sc-search [(value)]="q" label="Find a bill" hint="Name, bed or hospital number" />}
-    <div class="list">@for (v of list(); track v.id) {<a class="line-up" [routerLink]="['/bills', v.id]"><span class="who"><span class="w6 block">{{ v.patient.name }}</span><span class="small muted">{{ v.bed ? v.bed.number : 'Token ' + v.token }}, {{ v.patient.uhid }}</span></span>
+    <div class="list">@for (v of list(); track v.id) {<a class="line-up" [routerLink]="['/bills', v.id]"><span class="who row"><sc-face [name]="v.patient.name" [size]="42" /><span class="grow"><span class="w6 block">{{ v.patient.name }}</span><span class="small muted">{{ v.bed ? v.bed.number : 'Token ' + v.token }}, {{ v.patient.uhid }}</span></span></span>
       <span class="state">@if (v.ended) {<sc-tag tone="good" icon="check">Paid and closed</sc-tag>} @else {<sc-waiting [for]="v.waiting" />}</span>
       <span class="money"><span><span class="small muted block">Total</span><span class="num">{{ rupees(v.total) }}</span></span><span class="end"><span class="small muted block">{{ v.due < 0 ? 'Advance held' : 'Left to pay' }}</span><span class="num w6">{{ rupees(v.due < 0 ? -v.due : v.due) }}</span></span></span></a>}</div>
     @if (!all.length) {<sc-empty>No open bills</sc-empty>}} @else {<sc-loading [error]="got.error()" />}</sc-page>}`,

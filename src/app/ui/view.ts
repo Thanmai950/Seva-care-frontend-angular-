@@ -21,6 +21,7 @@ export abstract class View {
   protected readonly dayName = f.dayName;
   protected readonly dayTime = f.dayTime;
   protected readonly dateLabel = f.dateLabel;
+  protected readonly fullDate = f.fullDate;
   protected readonly whenShort = f.whenShort;
   protected readonly roomName = f.roomName;
   protected readonly roleName = f.roleName;

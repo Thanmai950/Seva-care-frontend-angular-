@@ -40,4 +40,4 @@ export const tabsFor = (hat: Hat | null, info: Out<'public.info'> | null, t: (k:
 });
 /** Where this person starts. Someone who is not known here yet tells us who they are first. */
 export const firstPath = (hat: Hat | null, info: Out<'public.info'> | null) => '/' + (keysFor(hat, info)[0] ?? 'register');
-export const mayOpen = (hat: Hat | null, info: Out<'public.info'> | null, key: string) => { const keys: string[] = keysFor(hat, info); return keys.length ? keys.includes(key) : key === 'register'; };
+export const mayOpen = (hat: Hat | null, info: Out<'public.info'> | null, name: string) => { const key = name === 'life' ? 'care' : name; const keys: string[] = keysFor(hat, info); return keys.length ? keys.includes(key) : key === 'register'; };

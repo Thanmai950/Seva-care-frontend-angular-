@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { DEMO_CODE, DEMO_PASSWORD } from '../brand';
+import { newPassword, passwordOk } from '../secret';
 import { action, audit, DAY, fail, MIN, newCode, newId, patientFor, sha, hospitalOf, zId, zPhone, zText, type Ctx } from '../kernel';
 import type { Row } from '../schema';
 
-const openSession = async (ctx: Ctx, user: Row) => {
+const openSession = async (ctx: Ctx, user: Row, by: 'code' | 'password' = 'code') => {
   const token = newId(40);
-  await ctx.db.insert('sessions', { id: await sha(token), user_id: user.id, created_at: ctx.now, expires_at: ctx.now + (user.role ? 0.5 : 30) * DAY });
+  await ctx.db.insert('sessions', { id: await sha(token), user_id: user.id, by, created_at: ctx.now, expires_at: ctx.now + (user.role ? 0.5 : 30) * DAY });
   await audit({ ...ctx, user }, 'signed_in');
   return { token };
 };
@@ -31,13 +33,14 @@ export const account = {
   }; }),
 
   'auth.request': action('public', z.object({ phone: zPhone }), async (ctx, { phone }) => {
-    const recent = await ctx.db.find('otps', { phone }, { order: 'created_at', desc: true, limit: 5 });
+    const { demo } = ctx.services;
+    const recent = demo ? [] : await ctx.db.find('otps', { phone }, { order: 'created_at', desc: true, limit: 5 });
     if (recent[0] && ctx.now - recent[0].created_at < 30_000) fail('A code was just sent. Wait 30 seconds before asking again', 'slow_down', 429);
     if (recent.length === 5 && ctx.now - recent[4].created_at < 60 * MIN) fail('Too many codes requested. Try again in an hour', 'slow_down', 429);
-    const code = newCode(6);
+    const code = demo ? DEMO_CODE : newCode(6);
     await ctx.db.insert('otps', { id: newId(), phone, code_hash: await sha(phone + code), expires_at: ctx.now + 5 * MIN, created_at: ctx.now });
-    try { await ctx.services.sendCode(phone, code); } catch (e) { console.error('SMS failed:', (e as Error).message); fail('We could not send the code. Try again in a minute', 'sms', 502); }
-    return { sent: true, demoCode: ctx.services.demo ? code : null };
+    if (!demo) try { await ctx.services.sendCode(phone, code); } catch (e) { console.error('SMS failed:', (e as Error).message); fail('We could not send the code. Try again in a minute', 'sms', 502); }
+    return { sent: true, demoCode: demo ? code : null };
   }),
 
   'auth.verify': action('public', z.object({ phone: zPhone, code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'), name: z.string().trim().max(80).optional() }), async (ctx, { phone, code, name }) => {
@@ -57,12 +60,37 @@ export const account = {
     return openSession(ctx, user);
   }),
 
+  /** Phone and password, for people who have chosen one. The code by SMS always works as well, so a forgotten password locks nobody out. */
+  'auth.password': action('public', z.object({ phone: zPhone, password: z.string().min(1, 'Enter your password').max(200) }), async (ctx, { phone, password }) => {
+    const [user] = await ctx.db.find('users', { phone }), wrong = { error: 'The number or the password is not right. You can also sign in with a code' };
+    if (user?.pass_wait > ctx.now) return { error: 'Too many wrong passwords. Wait 15 minutes, or sign in with a code' };
+    const ok = (ctx.services.demo && !user?.pass_hash && password === DEMO_PASSWORD) || await passwordOk(password, user?.pass_hash);
+    if (!user || !ok) {
+      if (user) { const tries = user.pass_tries + 1; await ctx.db.update('users', user.id, tries >= 5 ? { pass_tries: 0, pass_wait: ctx.now + 15 * MIN } : { pass_tries: tries }); }
+      return wrong;
+    }
+    if (!user.active) return { error: 'This account is switched off. Ask the hospital admin' };
+    await ctx.db.update('users', user.id, { pass_tries: 0, pass_wait: null });
+    return openSession(ctx, user, 'password');
+  }),
+  'me.password': action('user', z.object({ password: z.string().min(8, 'Use at least 8 characters').max(200), old: z.string().max(200).optional() }), async (ctx, { password, old }) => {
+    const u = ctx.user!, s = await ctx.db.get('sessions', ctx.token);
+    if (/^(.)\1+$|^(12345678|password)/i.test(password) || password.includes(u.phone)) fail('This password is easy to guess. Choose another one');
+    // Someone who has just typed the code from their phone has proved who they are, so a forgotten password can be replaced.
+    const fresh = s?.by === 'code' && ctx.now - s.created_at < 15 * MIN;
+    if (u.pass_hash && !fresh && !await passwordOk(old ?? '', u.pass_hash)) fail('The old password is not right. If you forgot it, sign out and sign in with a code first', 'old_password');
+    await ctx.db.update('users', u.id, { pass_hash: await newPassword(password), pass_tries: 0, pass_wait: null });
+    for (const x of await ctx.db.find('sessions', { user_id: u.id })) if (x.id !== ctx.token && x.expires_at > ctx.now) await ctx.db.update('sessions', x.id, { expires_at: 0 });
+    await audit(ctx, 'password_changed');
+    return {};
+  }),
+
   'demo.people': action('public', z.object({}), async ctx => {
     if (!ctx.services.demo) fail('Not available', 'not_found', 404);
     const people = [];
     for (const u of await ctx.db.find('users', { active: true }, { order: 'created_at' })) {
       const hats = await hatsOf({ ...ctx, user: u });
-      if (hats.length) people.push({ id: u.id, name: u.name, hats });
+      if (hats.length) people.push({ id: u.id, name: u.name, phone: u.phone as string, title: u.title as string | null, hats });
     }
     return people;
   }),
@@ -71,7 +99,7 @@ export const account = {
     return openSession(ctx, (await ctx.db.get('users', userId)) ?? fail('Not found', 'not_found', 404));
   }),
 
-  'me': action('user', z.object({}), async ctx => ({ id: ctx.user!.id, name: ctx.user!.name, phone: ctx.user!.phone, lang: ctx.user!.lang, hats: await hatsOf(ctx) })),
+  'me': action('user', z.object({}), async ctx => ({ id: ctx.user!.id, name: ctx.user!.name, phone: ctx.user!.phone, lang: ctx.user!.lang, password: !!ctx.user!.pass_hash, hats: await hatsOf(ctx) })),
   'me.lang': action('user', z.object({ lang: z.enum(['en', 'hi', 'kn', 'te']) }), async (ctx, { lang }) => { await ctx.db.update('users', ctx.user!.id, { lang }); return { lang }; }),
   'auth.logout': action('user', z.object({}), async ctx => { await ctx.db.update('sessions', ctx.token!, { expires_at: 0 }); return {}; }),
 

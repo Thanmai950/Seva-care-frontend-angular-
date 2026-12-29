@@ -8,7 +8,7 @@ export const PAPER_OPTIONS = Object.entries(PAPER) as [string, string][];
 export const paperList = (kinds: readonly string[]) => kinds.map(k => lower(PAPER[k])).join(', ');
 
 /** A photo from the phone, made small enough to send on a slow line and still easy to read. */
-async function shrink(file: File): Promise<{ mime: 'image/jpeg'; data: string }> {
+export async function shrink(file: File): Promise<{ mime: 'image/jpeg'; data: string }> {
   const img = await createImageBitmap(file), k = Math.min(1, 1800 / Math.max(img.width, img.height)), canvas = document.createElement('canvas');
   canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
   const pen = canvas.getContext('2d')!; pen.fillStyle = '#fff'; pen.fillRect(0, 0, canvas.width, canvas.height); pen.drawImage(img, 0, 0, canvas.width, canvas.height);

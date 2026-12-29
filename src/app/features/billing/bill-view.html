@@ -2,7 +2,7 @@
 <sc-page [heading]="d.access.family ? t('bill') : d.patient.name" [back]="back()" (goBack)="goBack.emit()">
   @if (d.bill.lines.length) {<sc-paper aside [visitId]="visitId()" kind="bill" [label]="t('printBill')" />}
   <div class="columns"><div class="stack loose">
-    <div class="stack">
+    <div class="card stack">
       <div class="row end between wrap"><div><p class="muted">{{ t('total') }}</p><p class="big-text w6 num">{{ rupees(d.bill.total) }}</p></div>@if (status()) {<sc-tag [tone]="d.bill.insurerStatus === 'confirmed' ? 'good' : d.bill.insurerStatus === 'rejected' ? 'bad' : 'warn'">{{ status() }}</sc-tag>}</div>
       @if (d.policy) {<sc-split-bar [insurer]="d.bill.insurer" [you]="d.bill.you" />}
       <div><div class="row between"><p class="muted">{{ t('paidSoFar') }}</p><p class="num">{{ rupees(d.bill.paid) }}</p></div><div class="row between"><p class="w6 lead">{{ d.bill.due < 0 ? 'The hospital owes you' : t('toPay') }}</p><p class="w6 title num">{{ rupees(d.bill.due < 0 ? -d.bill.due : d.bill.due) }}</p></div></div>
@@ -15,7 +15,7 @@
     </div>
     @if (desk(); as k) {<sc-bill-desk [data]="d" [visitId]="visitId()" [ready]="k.ready" />}
     @if (d.shares.length) {<sc-section heading="Family shares">@for (x of d.shares; track x.id) {<div class="row between"><p>{{ x.name }}</p><div class="row tight"><p class="num">{{ rupees(x.amount) }}</p><sc-tag [tone]="x.status === 'paid' ? 'good' : 'plain'">{{ x.status === 'paid' ? 'Paid' : 'Waiting' }}</sc-tag></div></div>}</sc-section>}
-    @if (d.payments.length) {<sc-section heading="Receipts">@for (p of d.payments; track p.id) {<div class="row between"><div><p class="w5">{{ p.payer }}</p><p class="small muted">{{ dayTime(p.at) }}, {{ p.method.toUpperCase() }}, receipt {{ p.receipt }}</p></div><p class="num">{{ rupees(p.amount) }}</p></div>}</sc-section>}
+    @if (d.payments.length) {<sc-section heading="Receipts">@for (p of d.payments; track p.id) {<div class="row between"><div class="grow"><p class="w5">{{ p.payer }}</p><p class="small muted">{{ dayTime(p.at) }}, {{ p.method.toUpperCase() }}, receipt {{ p.receipt }}</p></div><p class="num">{{ rupees(p.amount) }}</p></div>}</sc-section>}
     @if (past().length) {<sc-past-bills [list]="past()" (open)="pick.emit($event)" />}
     @if (cover()) {<sc-my-insurance [patientId]="d.patient.id" />}
   </div>

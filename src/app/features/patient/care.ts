@@ -1,14 +1,15 @@
 import { Component, computed } from '@angular/core';
 import { load } from '../../core/load';
 import { UI, View } from '../../ui';
+import { HealthTabs } from '../life/my-life';
 import { Papers } from '../insurance/papers';
 
 /** The patient's own record: medicines, readings, notes, tests and papers to print. */
-@Component({ selector: 'sc-care', imports: [UI, Papers], template: `<sc-page [heading]="t('care')">@if (got.data(); as d) {
+@Component({ selector: 'sc-care', imports: [UI, Papers, HealthTabs], template: `<sc-page [heading]="t('care')"><sc-health-tabs aside />@if (got.data(); as d) {
   @if (d.allergies.length) {<sc-notice>Allergic to {{ d.allergies.join(', ') }}. Every doctor and nurse here can see this</sc-notice>}
   <div class="columns"><div class="stack loose">
-    <sc-section [heading]="t('medicines')">@for (m of d.medicines; track m.id) {<div class="row top between"><sc-icon name="pill" /><div class="grow"><p class="w6">{{ m.name }}</p><p class="muted">{{ times(m.details) }}{{ m.details.food === 'before' ? ', before food' : m.details.food === 'after' ? ', after food' : '' }}, {{ m.details.days }} days{{ m.details.outside ? '. Buy from any pharmacy' : '' }}</p></div>@if (m.next) {<sc-tag icon="clock">{{ clockTime(m.next) }}</sc-tag>}</div>} @empty {<p class="muted">No medicines right now</p>}</sc-section>
-    @if (readings().length) {<sc-section heading="Latest readings"><div class="row wrap wide">@for (r of readings(); track r[0]) {<div><p class="small muted">{{ r[0] }}</p><p class="title w6 num">{{ r[1] }}</p></div>}</div><p class="small muted">{{ dayTime(d.vitals[0].created_at) }}</p></sc-section>}
+    <sc-section [heading]="t('medicines')">@for (m of d.medicines; track m.id) {<div class="row top between"><sc-tile icon="pill" color="#D0306A" /><div class="grow"><p class="w6">{{ m.name }}</p><p class="muted">{{ times(m.details) }}{{ m.details.food === 'before' ? ', before food' : m.details.food === 'after' ? ', after food' : '' }}, {{ m.details.days }} days{{ m.details.outside ? '. Buy from any pharmacy' : '' }}</p></div>@if (m.next) {<sc-tag icon="clock">{{ clockTime(m.next) }}</sc-tag>}</div>} @empty {<p class="muted">No medicines right now</p>}</sc-section>
+    @if (readings().length) {<sc-section heading="Latest readings"><div class="reads">@for (r of readings(); track r[0]) {<div><p class="small muted">{{ r[0] }}</p><p class="title w6 num">{{ r[1] }}</p></div>}</div><p class="small muted">{{ dayTime(d.vitals[0].created_at) }}</p></sc-section>}
     <sc-section heading="Old reports"><p class="muted">Add photos of earlier reports so your doctor can see them.</p><sc-papers [patientId]="pid()!" [kinds]="['old_report']" /></sc-section></div>
   <div class="stack loose">
     @if (visits().length) {<sc-section [heading]="t('myPapers')"><div class="list">@for (x of visits(); track x.id) {<div class="wrap between"><p class="w5">{{ dateLabel(x.date) }}</p><div class="row tight"><sc-paper look="quiet" [visitId]="x.id" kind="doctor" [label]="t('doctorPaper')" [a11y]="t('doctorPaper') + ', ' + dateLabel(x.date)" /><sc-paper look="quiet" [visitId]="x.id" kind="reports" [label]="t('testPaper')" [a11y]="t('testPaper') + ', ' + dateLabel(x.date)" /></div></div>}</div></sc-section>}
