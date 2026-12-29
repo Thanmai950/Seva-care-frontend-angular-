@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { actions } from '@server/index';
 import { dispatch, newId, type Services } from '@server/kernel';
+import { sampleOthers } from '@server/others';
 import { seed } from '@server/seed';
 import { MemoryDatabase } from '@server/store';
 import type { Later, Transport } from './api';
@@ -10,7 +11,7 @@ import type { Later, Transport } from './api';
 export class PreviewTransport implements Transport {
   private db = new MemoryDatabase();
   private readonly listeners = new Set<() => void>();
-  private readonly services: Services = { hospital: 'Rekha Hospital', demo: true, now: Date.now, sendCode: async () => {}, payments: { mode: 'test', createLink: async p => ({ gatewayId: 'test_' + p.id, url: null }) } };
+  private readonly services: Services = { hospital: 'Rekha Hospital', demo: true, now: Date.now, sendCode: async () => {}, payments: { mode: 'test', createLink: async p => ({ gatewayId: 'test_' + p.id, url: null }) }, others: sampleOthers };
   private ready: Promise<unknown> = this.db.tx(s => seed(s, Date.now()));
 
   async send(action: string, input: object, token: string | null, later?: Later) {

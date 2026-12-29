@@ -17,7 +17,10 @@ export interface Services {
   payments: null | { mode: 'test' | 'live'; createLink(p: { id: string; amount: number; name: string; phone: string; about: string }): Promise<{ gatewayId: string; url: string | null }> };
   /** The hospital's own Firebase project, as the apps need it. Missing means notifications stay inside the app. */
   push?: PushConfig | null;
+  /** Other hospitals a patient can bring their record from, with a code that they get there. */
+  others?: Others | null;
 }
+export interface Others { list: { id: string; name: string }[]; open(id: string, code: string, by: string): Promise<unknown> }
 export interface PushConfig { apiKey: string; projectId: string; messagingSenderId: string; webAppId: string | null; androidAppId: string | null; vapidKey: string | null }
 export interface Ctx { db: Store; now: number; user: Row | null; token: string | null; services: Services }
 

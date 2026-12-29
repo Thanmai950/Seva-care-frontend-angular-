@@ -32,20 +32,34 @@ export class ShareRecord extends View {
   protected async make() { const r = await this.do.run('life.share', { patientId: this.patientId(), hours: Number(this.hours()) as 24, for: this.to() }); if (r) { this.made.set(r); this.to.set(''); } }
 }
 
+/** Copies the record that another hospital holds, with the code the patient got there. */
+@Component({ selector: 'sc-bring-record', imports: [UI], host: { class: 'stack' }, template: `
+  @if (made(); as m) {<div class="panel stack mid center" role="status"><sc-tile icon="check" color="#0B8457" /><p class="lead w6">{{ m.added ? t('brought', { x: m.added }) : t('broughtNone') }}</p><p class="muted">{{ m.from }}</p>@for (a of m.allergies; track a) {<sc-tag tone="warn" icon="alert">Allergic to {{ a }}</sc-tag>}</div><button sc [full]="true" (click)="done.emit()">{{ t('gotIt') }}</button>}
+  @else if (got.data(); as d) {<div class="row top"><sc-tile icon="home" color="#1657E8" /><p class="grow">{{ t('bringWhy') }}</p></div>
+    <sc-pick [label]="t('whichHospital')" [(value)]="from" [options]="names()" /><sc-field [label]="t('theirCode')" [hint]="d.sampleCode ? t('sampleCodeHint', { x: d.sampleCode }) : ''" [(value)]="code" [max]="13" />
+    @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}<button sc [full]="true" [off]="!from() || !code().trim()" [busy]="do.busy()" (click)="bring()">{{ t('bringNow') }}</button>}
+  @else {<sc-loading [error]="got.error()" />}`, styles: `.center { align-items: center; text-align: center; }` })
+export class BringRecord extends View {
+  readonly patientId = input.required<string>(); readonly done = output<void>(); protected readonly do = doer(); protected readonly got = load('life.others', () => ({}));
+  protected readonly from = signal<any>(null); protected readonly code = signal(''); protected readonly made = signal<{ added: number; allergies: string[]; from: string } | null>(null);
+  protected readonly names = computed(() => (this.got.data()?.hospitals ?? []).map(h => [h.id, h.name] as const));
+  protected async bring() { const r = await this.do.run('life.bring', { patientId: this.patientId(), hospitalId: this.from(), code: this.code() }); if (r) this.made.set(r); }
+}
+
 /** The whole record of one person, for the family and for a doctor treating them. */
-@Component({ selector: 'sc-life', imports: [UI, Timeline, AddRecord, ShareRecord], host: { class: 'stack' }, template: `
+@Component({ selector: 'sc-life', imports: [UI, Timeline, AddRecord, BringRecord, ShareRecord], host: { class: 'stack' }, template: `
   @if (got.data(); as d) {
     <div class="card top-card"><div class="row"><sc-face [name]="d.patient.name" [size]="58" /><div class="grow"><p class="lead w6">{{ d.patient.name }}</p><p class="muted small">{{ t('lifeHint', { x: d.places }) }}</p></div></div>
       <div class="row wrap tight">@if (d.patient.dob) {<sc-tag icon="calendar">{{ fullDate(d.patient.dob) }}</sc-tag>}@if (d.patient.blood) {<sc-tag tone="bad" icon="blood">{{ d.patient.blood }}</sc-tag>}@for (a of d.patient.allergies; track a) {<sc-tag tone="warn" icon="alert">Allergic to {{ a }}</sc-tag>}</div>
-      <div class="row wrap tight">@if (d.canAdd) {<button sc="plain" icon="plus" (click)="open.set('add')">{{ t('addRecord') }}</button>}@if (d.canShare) {<button sc icon="lock" (click)="open.set('share')">{{ t('shareRecord') }}</button>}</div></div>
+      <div class="row wrap tight">@if (d.canBring) {<button sc="plain" icon="home" (click)="open.set('bring')">{{ t('bringRecord') }}</button>}@if (d.canAdd) {<button sc="plain" icon="plus" (click)="open.set('add')">{{ t('addRecord') }}</button>}@if (d.canShare) {<button sc icon="lock" (click)="open.set('share')">{{ t('shareRecord') }}</button>}</div></div>
     @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
     <div class="card"><sc-timeline [items]="d.items" [edit]="d.canShare" (photo)="show($event)" (remove)="do.run('life.remove', { id: $event }, 'Removed')" /></div>
   } @else {<sc-loading [error]="got.error()" />}
-  @switch (open()) {@case ('add') {<sc-sheet [heading]="t('addRecord')" (closed)="open.set(null)"><sc-add-record [patientId]="patientId()" (done)="open.set(null)" /></sc-sheet>} @case ('share') {<sc-sheet [heading]="t('shareRecord')" (closed)="open.set(null)"><sc-share-record [patientId]="patientId()" /></sc-sheet>}}
+  @switch (open()) {@case ('add') {<sc-sheet [heading]="t('addRecord')" (closed)="open.set(null)"><sc-add-record [patientId]="patientId()" (done)="open.set(null)" /></sc-sheet>} @case ('bring') {<sc-sheet [heading]="t('bringRecord')" (closed)="open.set(null)"><sc-bring-record [patientId]="patientId()" (done)="open.set(null)" /></sc-sheet>} @case ('share') {<sc-sheet [heading]="t('shareRecord')" (closed)="open.set(null)"><sc-share-record [patientId]="patientId()" /></sc-sheet>}}
   @if (view(); as v) {<sc-sheet heading="Document" (closed)="view.set(null)"><img [src]="v" alt="Photo of the paper" /></sc-sheet>}`,
   styles: `.card { border-color: transparent; border-radius: var(--round); box-shadow: var(--lift); } .top-card { display: flex; flex-direction: column; gap: 14px; } img { width: 100%; max-height: 60vh; object-fit: contain; }` })
 export class Life extends View {
   readonly patientId = input.required<string>(); protected readonly do = doer(); protected readonly got = load('life.list', () => ({ patientId: this.patientId() }));
-  protected readonly open = signal<null | 'add' | 'share'>(null); protected readonly view = signal<string | null>(null);
+  protected readonly open = signal<null | 'add' | 'bring' | 'share'>(null); protected readonly view = signal<string | null>(null);
   protected show(id: string) { this.app.call('docs.get', { id }).then(d => this.view.set(`data:${d.mime};base64,${d.data}`), e => this.do.error.set(e.message)); }
 }
