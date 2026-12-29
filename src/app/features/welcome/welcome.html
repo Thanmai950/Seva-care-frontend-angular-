@@ -1,0 +1,18 @@
+<div class="wall dark">
+  <header class="col row between"><div class="row tight"><sc-mark /><span class="lead w6 white">{{ app.info()?.hospital }}</span></div><div class="row tight"><button class="icon dark" type="button" aria-label="Change language" (click)="menu.set(true)"><sc-icon name="globe" /></button><button sc="line" (click)="sign.set(true)">Sign in</button></div></header>
+  <div class="hero"><div class="words stack"><h1 class="w6 white">One line to follow, from the front door to home</h1><p class="lead soft">See which step you are on, who you are waiting for and what you will pay. Your family can follow along from their own phones.</p>
+    <div class="row wrap"><button sc="line" (click)="sign.set(true)">Book a doctor</button><button sc="plain" [dark]="true" (click)="sign.set(true)">Track my visit</button></div></div><sc-corridor /></div>
+</div>
+<main class="col body">
+  @if (app.infoError()) {<sc-notice>{{ app.infoError() }}</sc-notice>}
+  @if (app.info(); as i) {
+    @if (i.doctors.length) {<sc-section heading="Our doctors"><div class="list">@for (d of i.doctors; track d.id) {<div class="wrap"><div class="grow basis"><p class="w5 lead">{{ d.name }}</p><p class="muted">{{ d.dept }}{{ d.dept && d.title ? '. ' : '' }}{{ d.title }}</p>@if (d.days) {<p class="small muted">{{ hours(d) }}</p>}</div><button sc="plain" [attr.aria-label]="'Book ' + d.name" (click)="sign.set(true)">Book</button></div>}</div></sc-section>}
+    <div class="columns">
+      @if (i.rooms.length) {<sc-section heading="Rooms and daily rates"><div class="list">@for (r of i.rooms; track r.category) {<div><div class="grow"><p class="w5">{{ roomName[r.category] ?? r.category }}</p><p class="small muted">{{ r.free ? r.free + ' of ' + r.total + ' free now' : 'Full right now' }}</p></div><p class="w6 num">{{ rupees(r.rate) }}</p></div>}</div></sc-section>}
+      @if (app.has('insurance')) {<sc-section heading="Coming with health insurance?"><p class="muted">Bring your policy card and a photo ID, or add photos of them in the app before you arrive. For each charge, you will see what the policy covers, what it does not, and why.</p><p class="muted">India’s insurance regulator asks insurers to answer the first cashless request within one hour and the final one within three. The app shows both clocks to you and to our insurance desk.</p></sc-section>}
+    </div>
+  }
+</main>
+<footer><div class="col row between wrap"><p class="muted">{{ join(app.info()?.hospital, app.info()?.address, app.info()?.phone) }}. {{ app.info()?.demo ? 'This is a sample hospital with invented people and prices.' : '' }} The app is {{ product }}.</p><button sc="quiet" (click)="sign.set(true)">Staff sign in</button></div></footer>
+@if (sign()) {<sc-sheet heading="Sign in" (closed)="sign.set(false)"><sc-sign-in /></sc-sheet>}
+@if (menu()) {<sc-sheet heading="Language" (closed)="menu.set(false)"><sc-pick label="The app’s language" [options]="langs" [value]="app.lang()" (valueChange)="app.setLang($event); menu.set(false)" /></sc-sheet>}

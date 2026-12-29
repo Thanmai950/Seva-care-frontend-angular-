@@ -1,0 +1,45 @@
+{
+  "name": "sevacare-website",
+  "version": "4.0.0",
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build && node scripts/files.mjs",
+    "build:preview": "ng build --configuration preview && node scripts/preview.mjs",
+    "check": "ngc -p tsconfig.app.json --noEmit && tsc -p e2e",
+    "test:screens": "tsx e2e/screens.ts",
+    "tour": "tsx e2e/tour.ts",
+    "shared": "node scripts/shared.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "firebase": "^13.5.1",
+    "@fontsource/anek-latin": "^6.0.1",
+    "@fontsource/anek-devanagari": "^6.0.0",
+    "@fontsource/anek-kannada": "^6.0.0",
+    "@fontsource/anek-telugu": "^6.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "typescript": "~6.0.2",
+    "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "type": "module"
+}

@@ -1,0 +1,43 @@
+import type { Word } from '@server/words';
+import type { IconName } from '../ui/icons';
+import type { Out } from './api';
+import type { Hat } from './session';
+
+export interface Tab { key: string; label: string; icon: IconName; group: Group }
+export type Group = 'Hospital' | 'Money' | 'People' | 'You';
+export const GROUPS: Group[] = ['Hospital', 'Money', 'People', 'You'];
+
+/** Words that patients and ward support see are translated. The desks are in English. */
+const TABS = {
+  home: ['t:home', 'home', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:care', 'care', 'You'], help: ['t:help', 'help', 'You'], family: ['t:family', 'family', 'You'],
+  tasks: ['t:tasks', 'tasks', 'Hospital'], work: ['t:myWork', 'calendar', 'You'], patients: ['Patients', 'doctor', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
+  desk: ['Front desk', 'staff', 'Hospital'], bookings: ['Bookings', 'calendar', 'Hospital'], bills: ['Bills', 'bill', 'Money'], claims: ['Claims', 'shield', 'Money'], insurers: ['Insurers', 'staff', 'Money'],
+  orders: ['Medicines', 'pill', 'Hospital'], stock: ['Stock', 'box', 'Hospital'], blood: ['Blood bank', 'blood', 'Hospital'], today: ['Today', 'chart', 'Hospital'], reports: ['Reports', 'price', 'Hospital'], votes: ['Votes', 'vote', 'Hospital'],
+  approvals: ['Approvals', 'check', 'Money'], salaries: ['Salaries', 'wallet', 'Money'], spending: ['Spending', 'bill', 'Money'], staff: ['Staff', 'staff', 'People'], rota: ['Rota', 'clock', 'People'], activity: ['Activity', 'log', 'People'], setup: ['Setup', 'setup', 'Hospital'],
+} satisfies Record<string, [string, IconName, Group]>;
+type Key = keyof typeof TABS;
+
+const ROLE: Record<string, Key[]> = {
+  doctor: ['patients', 'theatre', 'tasks', 'work'], nurse: ['patients', 'tasks', 'beds', 'theatre', 'rota', 'work'], support: ['tasks', 'beds', 'work'],
+  reception: ['desk', 'bookings', 'beds', 'bills', 'tasks', 'work'], billing: ['bills', 'tasks', 'work'], insurance: ['claims', 'insurers', 'tasks', 'work'],
+  pharmacy: ['orders', 'stock', 'tasks', 'work'], lab: ['orders', 'blood', 'tasks', 'work'], board: ['today', 'reports', 'votes'],
+  chairman: ['today', 'approvals', 'reports', 'votes', 'staff', 'salaries', 'spending', 'rota', 'activity'],
+  admin: ['today', 'setup', 'staff', 'approvals', 'salaries', 'spending', 'reports', 'rota', 'theatre', 'beds', 'activity', 'work'],
+};
+const NEEDS: Partial<Record<Key, string>> = { blood: 'blood', beds: 'wards', theatre: 'theatre' };
+
+function keysFor(hat: Hat | null, info: Out<'public.info'> | null): Key[] {
+  if (!hat) return [];
+  if (hat.type !== 'staff') return ['home', ...(hat.type === 'patient' || hat.canPay ? ['bill' as const] : []), ...(hat.type === 'patient' || hat.canMedical ? ['care' as const] : []), 'help', 'family'];
+  const mine = (ROLE[hat.role!] ?? []).filter(k => !NEEDS[k] || (info?.parts as string[] | undefined)?.includes(NEEDS[k]!) !== false);
+  // A hospital that is not set up yet starts at Setup.
+  return hat.role === 'admin' && info && !info.ready ? ['setup', ...mine.filter(k => k !== 'setup')] : mine;
+}
+/** Each person gets a short menu made for their job, never the whole hospital. */
+export const tabsFor = (hat: Hat | null, info: Out<'public.info'> | null, t: (k: Word) => string): Tab[] => keysFor(hat, info).map(key => {
+  const [label, icon, group] = TABS[key], other = key === 'orders' && hat?.role === 'lab' ? ['Tests', 'lab'] as const : key === 'staff' && hat?.role === 'chairman' ? ['People', icon] as const : null;
+  return { key, group, icon: other?.[1] ?? icon, label: other?.[0] ?? (label.startsWith('t:') ? t(label.slice(2) as Word) : label) };
+});
+/** Where this person starts. Someone who is not known here yet tells us who they are first. */
+export const firstPath = (hat: Hat | null, info: Out<'public.info'> | null) => '/' + (keysFor(hat, info)[0] ?? 'register');
+export const mayOpen = (hat: Hat | null, info: Out<'public.info'> | null, key: string) => { const keys: string[] = keysFor(hat, info); return keys.length ? keys.includes(key) : key === 'register'; };

@@ -1,0 +1,27 @@
+import { Injectable } from '@angular/core';
+import { actions } from '@server/index';
+import { dispatch, newId, type Services } from '@server/kernel';
+import { seed } from '@server/seed';
+import { MemoryDatabase } from '@server/store';
+import type { Later, Transport } from './api';
+
+/** The preview runs the same hospital rules inside the page, on sample data that resets when it is reloaded. */
+@Injectable()
+export class PreviewTransport implements Transport {
+  private db = new MemoryDatabase();
+  private readonly listeners = new Set<() => void>();
+  private readonly services: Services = { hospital: 'Rekha Hospital', demo: true, now: Date.now, sendCode: async () => {}, payments: { mode: 'test', createLink: async p => ({ gatewayId: 'test_' + p.id, url: null }) } };
+  private ready: Promise<unknown> = this.db.tx(s => seed(s, Date.now()));
+
+  async send(action: string, input: object, token: string | null, later?: Later) {
+    await this.ready;
+    return structuredClone(await dispatch(this.db, this.services, actions, action, input, token, later)) ?? {};
+  }
+  listen(_token: string, onChange: () => void) { this.listeners.add(onChange); return () => { this.listeners.delete(onChange); }; }
+  async startEmpty() {
+    this.db = new MemoryDatabase(); this.services.hospital = 'Your hospital';
+    const id = newId();
+    await (this.ready = this.db.tx(s => s.insert('users', { id, phone: '9000000001', name: 'You, the administrator', role: 'admin', created_at: Date.now() })));
+    return (await dispatch(this.db, this.services, actions, 'demo.enter', { userId: id }, null) as { token: string }).token;
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-preview/
+.angular/
+.idea/
+.vscode/
+*.log
+*.tsbuildinfo
+.DS_Store

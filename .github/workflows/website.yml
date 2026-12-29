@@ -1,0 +1,37 @@
+name: Website
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: website }
+      - uses: actions/checkout@v7
+        with: { repository: Thanmai950/Seva-care-backend-, path: server }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: npm ci
+        working-directory: website
+      - run: npm ci
+        working-directory: server
+      - run: npm run check && npm run build && npm run build:preview
+        working-directory: website
+      - uses: actions/upload-artifact@v7
+        with: { name: website, path: website/dist/browser }
+      - name: Use the website as patients, staff and the chairman would
+        working-directory: website
+        run: |
+          mkdir -p "$RUNNER_TEMP/preview/a" shots && cp -r dist-preview/site "$RUNNER_TEMP/preview/a/b" && python3 -m http.server 4999 -d "$RUNNER_TEMP/preview" &
+          (cd server 2>/dev/null || cd ../server; WEB_DIR=../website/dist/browser DEMO=1 npx tsx src/http/index.ts > "$RUNNER_TEMP/server.log" 2>&1) &
+          for i in $(seq 40); do curl -sf localhost:4000/health > /dev/null && break; sleep 1; done
+          SHOTS=shots PREVIEW_URL=http://localhost:4999/a/b/ npm run test:screens
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screenshots, path: website/shots }

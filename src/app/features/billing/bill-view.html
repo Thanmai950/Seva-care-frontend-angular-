@@ -1,0 +1,36 @@
+@if (got.data(); as d) {
+<sc-page [heading]="d.access.family ? t('bill') : d.patient.name" [back]="back()" (goBack)="goBack.emit()">
+  @if (d.bill.lines.length) {<sc-paper aside [visitId]="visitId()" kind="bill" [label]="t('printBill')" />}
+  <div class="columns"><div class="stack loose">
+    <div class="stack">
+      <div class="row end between wrap"><div><p class="muted">{{ t('total') }}</p><p class="big-text w6 num">{{ rupees(d.bill.total) }}</p></div>@if (status()) {<sc-tag [tone]="d.bill.insurerStatus === 'confirmed' ? 'good' : d.bill.insurerStatus === 'rejected' ? 'bad' : 'warn'">{{ status() }}</sc-tag>}</div>
+      @if (d.policy) {<sc-split-bar [insurer]="d.bill.insurer" [you]="d.bill.you" />}
+      <div><div class="row between"><p class="muted">{{ t('paidSoFar') }}</p><p class="num">{{ rupees(d.bill.paid) }}</p></div><div class="row between"><p class="w6 lead">{{ d.bill.due < 0 ? 'The hospital owes you' : t('toPay') }}</p><p class="w6 title num">{{ rupees(d.bill.due < 0 ? -d.bill.due : d.bill.due) }}</p></div></div>
+      @if (mine(); as m) {<sc-notice tone="warn" icon="family"><div class="stack tight"><p>Your share is {{ rupees(m.amount) }}</p>@if (canPay()) {<button sc="line" (click)="pay(m)">{{ t('payNow', { x: rupees(m.amount) }) }}</button>}</div></sc-notice>}
+      <div class="row wrap">
+        @if (canPay()) {<button [sc]="mine() ? 'plain' : 'main'" (click)="pay(null)">{{ mine() ? 'Pay all ' + rupees(d.bill.due) : d.locked ? t('payNow', { x: rupees(d.bill.due) }) : 'Pay an advance' }}</button><button sc="plain" icon="family" (click)="open.set('split')">{{ t('split') }}</button>}
+        @if (d.kind === 'ipd' && !d.locked) {<button sc="plain" icon="bed" (click)="open.set('rooms')">{{ t('compareRooms') }}</button>}
+      </div>
+      @if (d.kind === 'ipd' && !d.locked) {<p class="small muted">The final bill opens after the doctor says it is time to go home. Until then you can pay an advance.</p>}
+    </div>
+    @if (desk(); as k) {<sc-bill-desk [data]="d" [visitId]="visitId()" [ready]="k.ready" />}
+    @if (d.shares.length) {<sc-section heading="Family shares">@for (x of d.shares; track x.id) {<div class="row between"><p>{{ x.name }}</p><div class="row tight"><p class="num">{{ rupees(x.amount) }}</p><sc-tag [tone]="x.status === 'paid' ? 'good' : 'plain'">{{ x.status === 'paid' ? 'Paid' : 'Waiting' }}</sc-tag></div></div>}</sc-section>}
+    @if (d.payments.length) {<sc-section heading="Receipts">@for (p of d.payments; track p.id) {<div class="row between"><div><p class="w5">{{ p.payer }}</p><p class="small muted">{{ dayTime(p.at) }}, {{ p.method.toUpperCase() }}, receipt {{ p.receipt }}</p></div><p class="num">{{ rupees(p.amount) }}</p></div>}</sc-section>}
+    @if (past().length) {<sc-past-bills [list]="past()" (open)="pick.emit($event)" />}
+    @if (cover()) {<sc-my-insurance [patientId]="d.patient.id" />}
+  </div>
+  <div class="stack loose">
+    <sc-section [heading]="t('allCharges')"><div class="list">@for (l of d.bill.lines; track l.id) {<div class="stack tight"><div class="row top between"><p class="w5 grow">{{ l.category === 'room' ? roomName[l.label] + ', ' + l.qty + (l.qty > 1 ? ' days' : ' day') : l.label + (l.qty > 1 ? ' × ' + l.qty : '') }}</p><p class="w5 num">{{ rupees(l.amount) }}</p></div>
+      @if ((d.policy || l.why === 'discount') && l.you !== 0) {<div class="row top between small"><p class="muted grow">{{ l.why === 'covered' || l.why === 'no_policy' ? '' : word('w_' + l.why) }}</p><p class="warn-text w5 num">{{ t('youPay') }} {{ rupees(l.you) }}</p></div>}</div>}</div>
+      @if (d.bill.copay > 0) {<div class="row between"><p class="muted grow">{{ t('copay', { x: d.policy!.copay }) }}</p><p class="num">{{ rupees(d.bill.copay) }}</p></div>}
+      @if (d.bill.overLimit > 0) {<div class="row between"><p class="muted grow">Above the cover left in the policy</p><p class="num">{{ rupees(d.bill.overLimit) }}</p></div>}
+      @if (d.bill.cut > 0) {<div class="row between"><p class="muted grow">Cut by the insurer in the final approval</p><p class="num">{{ rupees(d.bill.cut) }}</p></div>}</sc-section>
+    @if (d.policy; as p) {<sc-section heading="Insurance"><p class="muted">{{ p.insurer }}{{ p.tpa ? ', through ' + p.tpa : '' }}. Policy {{ p.number }}. {{ p.roomCap ? 'Room rent is covered up to ' + rupees(p.roomCap) + ' a day.' : 'No limit on room rent.' }}</p>@if (d.claim) {<sc-claim-log [log]="d.claim.log" />}@if (!cover()) {<sc-papers [patientId]="d.patient.id" />}</sc-section>}
+  </div></div>
+</sc-page>
+@switch (open()) {
+  @case ('pay') {<sc-sheet [heading]="share() ? 'Pay your share' : d.locked ? t('pay') : 'Pay an advance'" (closed)="open.set(null)"><sc-pay [bill]="d" [visitId]="visitId()" [share]="share()" (done)="open.set(null)" /></sc-sheet>}
+  @case ('split') {<sc-sheet [heading]="t('split')" (closed)="open.set(null)"><sc-split [bill]="d" [visitId]="visitId()" (done)="open.set(null)" /></sc-sheet>}
+  @case ('rooms') {<sc-sheet [heading]="t('compareRooms')" (closed)="open.set(null)"><sc-rooms [visitId]="visitId()" /></sc-sheet>}
+}
+} @else {<sc-loading [error]="got.error()" />}

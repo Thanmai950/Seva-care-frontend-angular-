@@ -1,0 +1,60 @@
+@if (got.data(); as d) {
+<sc-page>
+  <header class="stack tight"><div class="row tight">@if (back()) {<button class="icon" type="button" aria-label="Back to patients" (click)="app.go('patients')"><sc-icon name="back" /></button>}<h2 class="title">{{ d.visit.patient.name }}</h2></div>
+    <p class="muted">{{ about() }}{{ d.blood ? ', blood group ' + d.blood : '' }}. {{ d.visit.bed ? d.visit.bed.ward + ', ' + d.visit.bed.number : 'Token ' + d.visit.token }}. {{ d.visit.reason }}</p>
+    @if (d.visit.patient.allergies.length) {<sc-notice>Allergic to {{ d.visit.patient.allergies.join(', ') }}</sc-notice>} @else {<p class="small muted">No known allergies recorded</p>}
+    @if (live()) {<button sc="quiet" icon="edit" (click)="start('allergy')">{{ doc() ? 'Correct allergies or blood group' : 'Correct allergies' }}</button>}</header>
+  @if (d.unknown) {<sc-notice tone="warn">Admitted in an emergency without a name. Allergies and past illnesses are not known</sc-notice>}
+  @if (app.offline() && live()) {<sc-notice tone="warn" icon="offline">Others may have changed this since. Check with the ward before you give a medicine</sc-notice>}
+  @if (live()) {<div class="row wrap tight">
+    @if (doc()) {
+      @if (opd() && status() === 'arrived') {<button sc [busy]="do.busy() === 'opd.call'" (click)="do.run('opd.call', { visitId: visitId() })">Call in</button>}
+      @if (active()) {<button [sc]="status() === 'arrived' ? 'plain' : 'main'" icon="pill" (click)="start('medicine')">Medicine</button><button sc="plain" icon="lab" (click)="start('test')">Test</button>}
+      @if (!opd() && status() === 'admitted' && app.has('theatre')) {<button sc="plain" icon="theatre" (click)="start('theatre')">Operation</button>}
+      @if (active() && app.has('blood') && (!opd() || status() === 'with_doctor')) {<button sc="plain" icon="blood" (click)="start('blood')">Blood</button>}
+    }
+    <button sc="plain" icon="file" (click)="start('note')">Note</button><button [sc]="doc() ? 'plain' : 'main'" icon="pain" (click)="start('vitals')">Readings</button>
+    @if (doc()) {
+      @if (opd() && status() === 'with_doctor') {<button sc="line" icon="check" (click)="start('finish')">Finish visit</button>}
+      @if (!opd() && status() === 'admitted') {<button sc="line" icon="door" (click)="start('fit')">Fit to go home</button>}
+    } @else {
+      @if (active()) {<button sc="plain" icon="plus" (click)="start('charge')">Care given</button>}
+      @if (handover()) {<button sc="line" icon="check" [busy]="do.busy() === 'visit.handover'" (click)="do.run('visit.handover', { visitId: visitId() }, 'Marked as given')">Home-care papers given</button>}
+      @if (status() === 'cleared') {<button sc="line" icon="door" (click)="start('leave')">Patient is leaving</button>}
+    }
+  </div>}
+  @if (hasPaper()) {<div><sc-paper [visitId]="visitId()" kind="doctor" [label]="opd() ? 'Prescription' : 'Discharge summary'" /></div>}
+  @if (unsent().length) {<sc-notice tone="warn" icon="clock"><p class="w5">Not sent yet</p>@for (w of unsent(); track w.id) {<p>{{ clockTime(w.at) }}: {{ w.input.text ?? readings(w.input) }}</p>}</sc-notice>}
+  @if (do.error() && !open()) {<sc-notice>{{ do.error() }}</sc-notice>}
+  <div class="columns"><div class="stack loose">
+    @if (last(); as l) {<sc-section heading="Readings"><p class="small muted" aside>{{ dayTime(l.at) }}</p><div class="row wrap wide top">@for (x of l.list; track x.name) {<div><p class="small muted">{{ x.name }}</p><p class="title w6 num" [class.bad-text]="x.bad">{{ x.value }}</p>@if (x.at !== l.at) {<p class="small muted">{{ dayTime(x.at) }}</p>}</div>}</div></sc-section>}
+    @if (!opd() && doses().length) {<sc-section heading="Next doses">@for (x of doses(); track x.id) {<div class="row between"><div class="grow"><p class="w5">{{ x.order?.name }}</p><div class="row tight wrap"><p class="small num" [class.bad-text]="x.late" [class.muted]="!x.late">{{ x.late ? 'Due since ' : '' }}{{ dayTime(x.due_at) }}</p>@if (x.then) {<p class="small muted num">then {{ x.then }}</p>}@if (x.order?.status !== 'done') {<sc-tag tone="warn">Pharmacy has not sent it</sc-tag>}</div></div>
+      @if (!doc() && x.can && x.order?.status === 'done') {<button sc="line" [attr.aria-label]="'Given: ' + x.order.name" [busy]="do.busy() === x.id" (click)="do.run('dose.give', { id: x.id }, undefined, x.id)">Given</button>}</div>}</sc-section>}
+    <sc-section heading="Medicines and tests"><div class="list">@for (o of d.orders; track o.id) {<div class="stack tight"><div class="row between"><div class="row grow"><sc-icon [name]="o.kind === 'medicine' ? 'pill' : 'lab'" [size]="20" /><p class="w5" [class.struck]="o.status === 'cancelled'">{{ o.name }}</p></div><sc-tag [tone]="o.flagged ? 'bad' : o.status === 'done' ? 'good' : 'plain'" [icon]="o.flagged ? 'alert' : undefined">{{ orderState(o) }}</sc-tag></div>
+      @if (o.kind === 'medicine') {<p class="small muted">{{ o.details.dose }} at {{ o.details.times.join(', ') }} for {{ o.details.days }} days{{ o.details.outside ? '. Bought from any pharmacy' : '' }}{{ o.details.allergyReason ? '. Given despite allergy: ' + o.details.allergyReason : '' }}</p>}@if (o.result) {<p>{{ o.result }}</p>}
+      @if (doc() && active() && (o.status === 'open' || (o.status === 'done' && o.details.outside))) {<sc-sure kind="quiet" label="Stop this order" [a11y]="'Stop this order: ' + o.name" [sure]="'Yes, stop ' + o.name" [busy]="do.busy() === o.id" (done)="do.run('order.cancel', { id: o.id }, 'Stopped', o.id)" />}</div>} @empty {<p class="muted">Nothing ordered yet</p>}</div></sc-section>
+  </div>
+  <div class="stack loose">
+    <sc-section heading="Where this visit is"><sc-line [steps]="d.steps" /></sc-section>
+    @if (d.notes.length) {<sc-section heading="Notes">@for (n of d.notes; track n.id) {<div class="panel stack tight"><p class="pre">{{ n.text }}</p><div class="row between wrap"><p class="small muted">{{ n.by }}, {{ dayTime(n.created_at) }}</p><sc-tag [icon]="n.shared ? 'family' : 'lock'">{{ n.shared ? 'Family sees this' : 'Staff only' }}</sc-tag></div></div>}</sc-section>}
+    @if (d.blood_requests.length) {<sc-section heading="Blood">@for (r of d.blood_requests; track r.id) {<div class="row between"><div class="grow"><p class="w5">{{ r.units }} × {{ part[r.part].toLowerCase() }}</p><p class="small muted">{{ r.reason }}, {{ dayTime(r.created_at) }}</p></div><sc-tag [tone]="r.status === 'issued' ? 'good' : r.status === 'open' ? 'warn' : 'plain'">{{ r.status === 'issued' ? (r.issued ?? r.units) + ' given' : r.status === 'open' ? 'Waiting' : 'Cancelled' }}</sc-tag></div>}</sc-section>}
+    @if (d.summary?.diagnosis) {<sc-section heading="What was found"><p>{{ d.summary!.diagnosis }}</p></sc-section>}
+    <sc-section heading="Old reports"><sc-papers [patientId]="d.visit.patient.id" [kinds]="['old_report']" /></sc-section>
+    @if (d.past.length) {<sc-section heading="Earlier visits">@if (d.current && d.current.id !== visitId()) {<button sc="line" (click)="app.go('patients/' + d.current.id)">Back to the current visit</button>}<div class="list">@for (p of d.past; track p.id) {<button type="button" [attr.aria-label]="'Open visit of ' + dateLabel(p.date)" (click)="app.go('patients/' + p.id)"><span class="grow"><span class="w5">{{ dateLabel(p.date) }}</span><br /><span class="small muted">{{ p.reason ?? 'No reason given' }}</span></span><sc-icon name="right" [size]="18" /></button>}</div></sc-section>}
+  </div></div>
+</sc-page>
+@if (open(); as o) {<sc-sheet [heading]="sheet[o]" (closed)="open.set(null)">
+  @switch (o) {
+    @case ('vitals') {<sc-readings [visitId]="visitId()" (done)="open.set(null)" />}
+    @case ('note') {<sc-note-form [visitId]="visitId()" (done)="open.set(null)" />}
+    @case ('medicine') {<sc-order-form [visitId]="visitId()" kind="medicine" (done)="open.set(null)" />}
+    @case ('test') {<sc-order-form [visitId]="visitId()" kind="test" (done)="open.set(null)" />}
+    @case ('fit') {<sc-fit [visitId]="visitId()" (done)="open.set(null)" />}
+    @case ('leave') {<sc-leave [visitId]="visitId()" (done)="open.set(null)" />}
+    @case ('theatre') {<sc-book-theatre [visitId]="visitId()" (done)="open.set(null)" />}
+    @case ('blood') {<sc-ask-blood [visitId]="visitId()" [group]="d.blood" (done)="open.set(null)" />}
+    @case ('allergy') {<sc-correct [visitId]="visitId()" [allergies]="d.visit.patient.allergies" [blood]="d.blood" (done)="open.set(null)" />}
+    @case ('finish') {<sc-finish [visitId]="visitId()" (done)="finished()" />}
+    @case ('charge') {<sc-add-charge [visitId]="visitId()" (done)="open.set(null)" />}
+  }</sc-sheet>}
+} @else {<sc-page heading="Patient" [back]="back()" (goBack)="app.go('patients')"><sc-loading [error]="got.error()" /></sc-page>}

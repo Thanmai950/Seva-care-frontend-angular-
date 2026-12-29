@@ -1,0 +1,11 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true, "noImplicitOverride": true, "noImplicitReturns": false, "noFallthroughCasesInSwitch": true, "skipLibCheck": true, "isolatedModules": true,
+    "experimentalDecorators": true, "importHelpers": true, "target": "ES2022", "module": "preserve", "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "rewriteRelativeImportExtensions": true, "noEmit": true,
+    "paths": { "@server/*": ["./shared/*"], "@server/index": ["./shared/index"] }
+  },
+  "angularCompilerOptions": { "strictInjectionParameters": true, "strictInputAccessModifiers": true, "strictTemplates": true },
+  "files": [], "references": [{ "path": "./tsconfig.app.json" }]
+}

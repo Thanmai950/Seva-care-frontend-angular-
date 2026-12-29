@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import { action, audit, DAY, fail, MIN, newCode, newId, patientFor, sha, hospitalOf, zId, zPhone, zText, type Ctx } from '../kernel';
+import type { Row } from '../schema';
+
+const openSession = async (ctx: Ctx, user: Row) => {
+  const token = newId(40);
+  await ctx.db.insert('sessions', { id: await sha(token), user_id: user.id, created_at: ctx.now, expires_at: ctx.now + (user.role ? 0.5 : 30) * DAY });
+  await audit({ ...ctx, user }, 'signed_in');
+  return { token };
+};
+
+/** One phone number can be staff, a patient and someone's attender at once. Each is a separate way into the app. */
+export async function hatsOf(ctx: Ctx) {
+  const u = ctx.user!, hats: Row[] = [];
+  if (u.role) hats.push({ key: 'staff', type: 'staff', role: u.role, name: u.name });
+  for (const p of await ctx.db.find('patients', { user_id: u.id })) hats.push({ key: p.id, type: 'patient', patientId: p.id, name: p.name });
+  for (const a of await ctx.db.find('attenders', { phone: u.phone, active: true })) {
+    const p = await ctx.db.get('patients', a.patient_id);
+    if (p && p.user_id !== u.id) hats.push({ key: p.id, type: 'attender', patientId: p.id, name: p.name, relation: a.relation, canMedical: a.can_medical, canPay: a.can_pay });
+  }
+  return hats;
+}
+
+export const account = {
+  'public.info': action('public', z.object({}), async ctx => { const h = await hospitalOf(ctx); return {
+    hospital: h.name as string, kind: h.kind as string, phone: h.phone as string | null, address: h.address as string | null, parts: h.parts as string[], ready: !!h.done_at, demo: ctx.services.demo, payments: ctx.services.payments?.mode ?? null,
+    doctors: (await ctx.db.find('users', { role: 'doctor', active: true }, { order: 'name' })).map(d => ({ id: d.id, name: d.name, title: d.title, dept: d.dept, fee: d.fee, days: d.days as number[] | null, from: d.from_time, to: d.to_time })),
+    rooms: !h.parts.includes('wards') ? [] : Object.values((await ctx.db.find('beds', { status: ['free', 'occupied', 'cleaning'] })).reduce<Record<string, Row>>((m, b) => {
+      const r = (m[b.category] ??= { category: b.category, rate: b.rate, total: 0, free: 0 }); r.total++; if (b.status === 'free') r.free++; return m;
+    }, {})),
+  }; }),
+
+  'auth.request': action('public', z.object({ phone: zPhone }), async (ctx, { phone }) => {
+    const recent = await ctx.db.find('otps', { phone }, { order: 'created_at', desc: true, limit: 5 });
+    if (recent[0] && ctx.now - recent[0].created_at < 30_000) fail('A code was just sent. Wait 30 seconds before asking again', 'slow_down', 429);
+    if (recent.length === 5 && ctx.now - recent[4].created_at < 60 * MIN) fail('Too many codes requested. Try again in an hour', 'slow_down', 429);
+    const code = newCode(6);
+    await ctx.db.insert('otps', { id: newId(), phone, code_hash: await sha(phone + code), expires_at: ctx.now + 5 * MIN, created_at: ctx.now });
+    try { await ctx.services.sendCode(phone, code); } catch (e) { console.error('SMS failed:', (e as Error).message); fail('We could not send the code. Try again in a minute', 'sms', 502); }
+    return { sent: true, demoCode: ctx.services.demo ? code : null };
+  }),
+
+  'auth.verify': action('public', z.object({ phone: zPhone, code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'), name: z.string().trim().max(80).optional() }), async (ctx, { phone, code, name }) => {
+    const [otp] = await ctx.db.find('otps', { phone }, { order: 'created_at', desc: true, limit: 1 });
+    if (!otp || otp.expires_at < ctx.now || otp.attempts >= 5) return { error: 'This code has expired. Ask for a new one' };
+    if (otp.code_hash !== await sha(phone + code)) {
+      // Returned, not thrown, so the attempt is saved with the transaction.
+      await ctx.db.update('otps', otp.id, { attempts: otp.attempts + 1 });
+      return { error: 'That code is not right. Check it and try again' };
+    }
+    await ctx.db.update('otps', otp.id, { expires_at: 0 });
+    let [user] = await ctx.db.find('users', { phone });
+    if (user && !user.active) return { error: 'This account is switched off. Ask the hospital admin' };
+    user ??= await ctx.db.insert('users', { id: newId(), phone, name: name || 'Guest', role: null, created_at: ctx.now });
+    // A patient registered at the desk is linked to the login the first time their own number signs in.
+    for (const p of await ctx.db.find('patients', { phone, user_id: null })) await ctx.db.update('patients', p.id, { user_id: user.id });
+    return openSession(ctx, user);
+  }),
+
+  'demo.people': action('public', z.object({}), async ctx => {
+    if (!ctx.services.demo) fail('Not available', 'not_found', 404);
+    const people = [];
+    for (const u of await ctx.db.find('users', { active: true }, { order: 'created_at' })) {
+      const hats = await hatsOf({ ...ctx, user: u });
+      if (hats.length) people.push({ id: u.id, name: u.name, hats });
+    }
+    return people;
+  }),
+  'demo.enter': action('public', z.object({ userId: zId }), async (ctx, { userId }) => {
+    if (!ctx.services.demo) fail('Not available', 'not_found', 404);
+    return openSession(ctx, (await ctx.db.get('users', userId)) ?? fail('Not found', 'not_found', 404));
+  }),
+
+  'me': action('user', z.object({}), async ctx => ({ id: ctx.user!.id, name: ctx.user!.name, phone: ctx.user!.phone, lang: ctx.user!.lang, hats: await hatsOf(ctx) })),
+  'me.lang': action('user', z.object({ lang: z.enum(['en', 'hi', 'kn', 'te']) }), async (ctx, { lang }) => { await ctx.db.update('users', ctx.user!.id, { lang }); return { lang }; }),
+  'auth.logout': action('user', z.object({}), async ctx => { await ctx.db.update('sessions', ctx.token!, { expires_at: 0 }); return {}; }),
+
+  'patient.registerSelf': action('user', z.object({ name: zText(80), dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the date of birth as YYYY-MM-DD'), sex: z.enum(['female', 'male', 'other']) }), async (ctx, i) => {
+    if ((await ctx.db.find('patients', { user_id: ctx.user!.id })).length) fail('You are already registered');
+    await ctx.db.update('users', ctx.user!.id, { name: i.name });
+    return createPatient(ctx, { ...i, phone: ctx.user!.phone, user_id: ctx.user!.id });
+  }),
+
+  'family.list': action('user', z.object({ patientId: zId }), async (ctx, { patientId }) => {
+    const { access } = await patientFor(ctx, patientId, 'journey');
+    const rows = await ctx.db.find('attenders', { patient_id: patientId, active: true }, { order: 'created_at' });
+    return rows.map((a): Row => ({ ...a, mine: a.phone === ctx.user!.phone, pass_code: access.manage || a.phone === ctx.user!.phone ? a.pass_code : null, phone: access.manage || a.phone === ctx.user!.phone ? a.phone : null }));
+  }),
+  'family.save': action('user', z.object({ patientId: zId, id: zId.optional(), name: zText(60), phone: zPhone, relation: zText(30), canMedical: z.boolean(), canPay: z.boolean() }), async (ctx, i) => {
+    await patientFor(ctx, i.patientId, 'manage');
+    const row = { name: i.name, phone: i.phone, relation: i.relation, can_medical: i.canMedical, can_pay: i.canPay };
+    await audit(ctx, 'attender_saved', i.patientId, `${i.name}: health ${i.canMedical ? 'on' : 'off'}, bills ${i.canPay ? 'on' : 'off'}`);
+    if (i.id) {
+      const a = await ctx.db.get('attenders', i.id);
+      if (a?.patient_id !== i.patientId) fail('Not found', 'not_found', 404);
+      // A new number means a new person, so the old pass stops working.
+      return ctx.db.update('attenders', i.id, a!.phone === i.phone ? row : { ...row, pass_code: newId(8).toUpperCase() });
+    }
+    const current = await ctx.db.find('attenders', { patient_id: i.patientId, active: true });
+    if (current.some(a => a.phone === i.phone)) fail('This number is already added');
+    if (current.length >= 8) fail('You can add up to 8 people');
+    return ctx.db.insert('attenders', { id: newId(), patient_id: i.patientId, ...row, pass_code: newId(8).toUpperCase(), created_at: ctx.now });
+  }),
+  'family.remove': action('user', z.object({ patientId: zId, id: zId }), async (ctx, i) => {
+    await patientFor(ctx, i.patientId, 'manage');
+    const a = await ctx.db.get('attenders', i.id);
+    if (a?.patient_id !== i.patientId) fail('Not found', 'not_found', 404);
+    await audit(ctx, 'attender_removed', i.patientId, a!.name);
+    await ctx.db.update('attenders', i.id, { active: false });
+    return {};
+  }),
+  'pass.check': action(['reception', 'nurse', 'support'], z.object({ code: zText(12) }), async (ctx, { code }) => {
+    const [a] = await ctx.db.find('attenders', { pass_code: code.toUpperCase(), active: true });
+    if (!a) return { ok: false };
+    const [visit] = await ctx.db.find('visits', { patient_id: a.patient_id, kind: 'ipd', ended_at: null });
+    const bed = await ctx.db.get('beds', visit?.bed_id);
+    return visit ? { ok: true, name: a.name, relation: a.relation, bed: bed && `${bed.ward}, ${bed.number}` } : { ok: false };
+  }),
+};
+
+export async function createPatient(ctx: Ctx, i: Row) {
+  const uhid = 'H' + monthCode(ctx.now) + newCode(5);
+  return ctx.db.insert('patients', { id: newId(), uhid, name: i.name, phone: i.phone, dob: i.dob ?? null, sex: i.sex ?? null, blood: i.blood ?? null, allergies: i.allergies ?? [], abha: i.abha ?? null, user_id: i.user_id ?? null, created_at: ctx.now });
+}
+const monthCode = (ms: number) => new Date(ms).toISOString().slice(2, 7).replace('-', '');
