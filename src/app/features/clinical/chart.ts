@@ -15,7 +15,7 @@ type Open = 'vitals' | 'note' | 'medicine' | 'test' | 'fit' | 'leave' | 'charge'
 const SHEET: Record<Open, string> = { vitals: 'Readings', note: 'Note', medicine: 'Add a medicine', test: 'Order a test', fit: 'Fit to go home', leave: 'Patient is leaving', theatre: 'Book an operation', blood: 'Ask for blood', allergy: 'Allergies', finish: 'Finish visit', charge: 'Care given' };
 
 /** One patient's chart. Doctors and nurses see the same page with their own buttons. */
-@Component({ selector: 'sc-chart', imports: [UI, AddCharge, AskBlood, BookTheatre, Correct, FinishVisit, FitToGo, Leave, Life, NoteForm, OrderForm, Papers, Readings], templateUrl: './chart.html', styles: `:host { display: block; } .head { flex-wrap: nowrap; } .head h2 { font-weight: 800; } .struck { text-decoration: line-through; } @media (max-width: 1199px) { .columns { grid-template-columns: 1fr; gap: 24px; } }` })
+@Component({ selector: 'sc-chart', imports: [UI, AddCharge, AskBlood, BookTheatre, Correct, FinishVisit, FitToGo, Leave, Life, NoteForm, OrderForm, Papers, Readings], templateUrl: './chart.html', styles: `:host { display: block; } .struck { text-decoration: line-through; } @media (max-width: 1199px) { .columns { grid-template-columns: 1fr; gap: 24px; } }` })
 export class Chart extends View {
   readonly visitId = input.required<string>(); readonly back = input(false);
   protected readonly got = load('chart', () => ({ visitId: this.visitId() })); protected readonly do = doer(); protected readonly open = signal<Open | null>(null); protected readonly life = signal(false); protected readonly sheet = SHEET; protected readonly part = PART; protected readonly now = now; protected readonly readings = readingsLine; protected readonly plural = plural;

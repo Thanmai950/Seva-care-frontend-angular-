@@ -5,7 +5,7 @@ import { UI, View } from '../../ui';
 
 const KIND: Record<string, string> = { discount: 'Discount', salaries: 'Salaries', spending: 'Spending' };
 /** Money and leave that need a yes or a no. */
-@Component({ selector: 'sc-approvals', imports: [UI], template: `<sc-page heading="Approvals" [narrow]="true">@if (chair()) {<button sc="plain" aside icon="setup" (click)="start()">Change limit</button>}
+@Component({ selector: 'sc-approvals', imports: [UI], template: `<sc-page heading="Approvals" [deep]="true" [big]="got.data() ? '' + (open().length + asked().length) : ''" sub="waiting for a decision">@if (chair()) {<button sc="plain" aside icon="setup" (click)="start()">Change limit</button>}
   @if (got.data(); as d) {<p class="muted">{{ d.limit == null ? 'There is no limit set, so an administrator can approve any amount.' : (chair() ? 'You decide' : 'The chairman decides') + ' on anything above ' + rupees(d.limit) + '.' }}</p>@if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
   @if (!open().length && !asked().length) {<sc-empty>Nothing is waiting for a decision</sc-empty>}
   @for (r of open(); track r.id) {<article class="card stack mid"><div class="row between wrap"><sc-tag>{{ kind[r.kind] ?? 'Spending' }}</sc-tag><p class="small muted">{{ r.by }}, {{ dayTime(r.created_at) }}</p></div><div><p class="title w6 num">{{ rupees(r.amount) }}</p><p>{{ r.reason }}</p>@if (r.bill) {<p class="small muted">Patient {{ r.uhid }}. Bill {{ rupees(r.bill.total) }}, left to pay {{ rupees(r.bill.due) }}</p>}</div>

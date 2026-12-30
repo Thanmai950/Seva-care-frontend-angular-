@@ -1,5 +1,5 @@
 @if (got.data(); as d) {
-<sc-page [heading]="d.access.family ? t('bill') : d.patient.name" [back]="back()" (goBack)="goBack.emit()">
+<sc-page [deep]="true" [heading]="d.access.family ? (d.bill.due < 0 ? 'The hospital owes you' : mine() ? t('yourShare') : t('toPay')) : d.patient.name" [big]="rupees(mine()?.amount ?? (d.bill.due < 0 ? -d.bill.due : d.bill.due))" [sub]="d.policy ? t('coversLine', { x: rupees(d.bill.total), y: rupees(d.bill.insurer) }) : t('total') + ' ' + rupees(d.bill.total)" [back]="back()" (goBack)="goBack.emit()">
   @if (d.bill.lines.length) {<sc-paper aside [visitId]="visitId()" kind="bill" [label]="t('printBill')" />}
   <div class="columns"><div class="stack loose">
     <div class="card stack">
@@ -8,7 +8,7 @@
       <div><div class="row between"><p class="muted">{{ t('paidSoFar') }}</p><p class="num">{{ rupees(d.bill.paid) }}</p></div><div class="row between"><p class="w6 lead">{{ d.bill.due < 0 ? 'The hospital owes you' : t('toPay') }}</p><p class="w6 title num">{{ rupees(d.bill.due < 0 ? -d.bill.due : d.bill.due) }}</p></div></div>
       @if (mine(); as m) {<sc-notice tone="warn" icon="family"><div class="stack tight"><p>Your share is {{ rupees(m.amount) }}</p>@if (canPay()) {<button sc="line" (click)="pay(m)">{{ t('payNow', { x: rupees(m.amount) }) }}</button>}</div></sc-notice>}
       <div class="row wrap">
-        @if (canPay()) {<button [sc]="mine() ? 'plain' : 'main'" (click)="pay(null)">{{ mine() ? 'Pay all ' + rupees(d.bill.due) : d.locked ? t('payNow', { x: rupees(d.bill.due) }) : 'Pay an advance' }}</button><button sc="plain" icon="family" (click)="open.set('split')">{{ t('split') }}</button>}
+        @if (canPay()) {<button [sc]="mine() ? 'plain' : 'main'" [full]="!mine()" (click)="pay(null)">{{ mine() ? 'Pay all ' + rupees(d.bill.due) : d.locked ? t('payNow', { x: rupees(d.bill.due) }) : 'Pay an advance' }}</button><button sc="plain" icon="family" (click)="open.set('split')">{{ t('split') }}</button>}
         @if (d.kind === 'ipd' && !d.locked) {<button sc="plain" icon="bed" (click)="open.set('rooms')">{{ t('compareRooms') }}</button>}
       </div>
       @if (d.kind === 'ipd' && !d.locked) {<p class="small muted">The final bill opens after the doctor says it is time to go home. Until then you can pay an advance.</p>}

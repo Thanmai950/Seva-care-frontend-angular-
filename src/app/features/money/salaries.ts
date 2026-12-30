@@ -3,6 +3,7 @@ import type { Row } from '@server/schema';
 import { matches, monthName, plural, toPaise } from '../../core/format';
 import { doer, load } from '../../core/load';
 import { UI, View } from '../../ui';
+import { short } from '../board/parts';
 import { Stepper } from '../../ui/stepper';
 
 const step = (m: string, n: number) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)) - 1 + n, 15)).toISOString().slice(0, 7);
@@ -22,7 +23,7 @@ class PayEdit extends View implements OnInit {
 
 /** One month of salaries: checked by an administrator, approved by the chairman, then paid. */
 @Component({ selector: 'sc-salaries', imports: [UI, PayEdit, Stepper], template: `
-  <sc-page heading="Salaries" [narrow]="true"><sc-stepper aside unit="Month" [label]="monthName(month())" [last]="month() >= now" (move)="month.set(step(month(), $event))" />
+  <sc-page heading="Salaries" [deep]="true" [big]="got.data() ? short(got.data()!.total) : ''" [sub]="monthName(month()) + (got.data() ? ', ' + plural(got.data()!.list.length, 'person', 'people') : '')"><sc-stepper aside unit="Month" [label]="monthName(month())" [last]="month() >= now" (move)="month.set(step(month(), $event))" />
   @if (got.data(); as d) {
     @if (d.list.length) {<div class="panel stack mid"><div class="row between wrap"><div><p class="muted">{{ plural(d.list.length, 'person', 'people') }}, in all</p><p class="big-text w6 num">{{ rupees(d.total) }}</p></div><sc-tag [tone]="says[d.status][1]">{{ says[d.status][0] }}</sc-tag></div>
       @if (admin() && d.status === 'draft') {<sc-sure [label]="d.needsChairman ? 'Send to the chairman' : 'Close this month'" [sure]="'Yes, ' + rupees(d.total) + ' is right'" [busy]="do.busy() === 'pay.close'" (done)="do.run('pay.close', { month: month() }, d.needsChairman ? 'Sent to the chairman' : 'Closed. You can pay now')" /><p class="small muted">Check leave and unpaid days first. After this, the figures cannot change unless the chairman declines.</p>}
@@ -36,7 +37,7 @@ class PayEdit extends View implements OnInit {
   @if (who(); as x) {@if (got.data(); as d) {<sc-sheet [heading]="x.name" (closed)="who.set(null)"><sc-pay-edit [x]="x" [month]="month()" [all]="d.days" (done)="who.set(null)" /></sc-sheet>}}` })
 export class Salaries extends View {
   protected readonly now = this.today().slice(0, 7); protected readonly month = signal(this.now); protected readonly got = load('pay.month', () => ({ month: this.month() })); protected readonly do = doer(); protected readonly who = signal<Row | null>(null); protected readonly q = signal('');
-  protected readonly admin = computed(() => this.role() === 'admin'); protected readonly says = SAYS; protected readonly step = step; protected readonly monthName = monthName; protected readonly plural = plural;
+  protected readonly admin = computed(() => this.role() === 'admin'); protected readonly says = SAYS; protected readonly step = step; protected readonly monthName = monthName; protected readonly plural = plural; protected readonly short = short;
   protected readonly list = computed(() => (this.got.data()?.list ?? []).filter(x => matches(this.q(), x.name, this.roleName[x.role])));
   protected about(x: Row) { return `${this.roleName[x.role]}. ${x.duty ? `On duty ${days(x.duty)}` : 'No duty recorded'}${x.leave ? `, ${days(x.leave)} leave` : ''}`; }
   protected changes(x: Row) { return this.join(x.unpaid_days && `${days(x.unpaid_days)} unpaid`, x.extra && `${this.rupees(x.extra)} added`, x.cut && `${this.rupees(x.cut)} taken off`); }

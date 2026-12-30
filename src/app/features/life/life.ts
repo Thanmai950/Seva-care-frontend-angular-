@@ -20,7 +20,7 @@ export class AddRecord extends View {
 /** The patient's yes: for whom, for how long, and who has looked since. */
 @Component({ selector: 'sc-share-record', imports: [UI], host: { class: 'stack' }, template: `
   @if (made(); as m) {<div class="panel stack mid center"><p class="big-text w6 num code">{{ m.code }}</p><p>{{ t('codeHint', { x: address }) }}</p><p class="muted">{{ t('canSee', { x: dayTime(m.until) }) }}</p></div><button sc [full]="true" (click)="made.set(null)">{{ t('gotIt') }}</button>}
-  @else {<div class="row top"><sc-tile icon="lock" color="#D85A06" /><p class="grow">{{ t('shareWhy') }}</p></div>
+  @else {<div class="row top"><sc-tile icon="lock" /><p class="grow">{{ t('shareWhy') }}</p></div>
     <sc-field [label]="t('shareTo')" [(value)]="to" [max]="80" /><sc-pick [label]="t('howLong')" [(value)]="hours" [options]="lengths()" />
     @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}<button sc [full]="true" [off]="!to().trim()" [busy]="do.busy() === 'life.share'" (click)="make()">{{ t('makeCode') }}</button>
     @if (got.data()?.length) {<div class="list rule">@for (s of got.data(); track s.id) {<div class="stack tight"><div class="row between"><div class="grow"><p class="w6">{{ s.to }}</p><p class="small muted">{{ s.on ? t('canSee', { x: dayTime(s.until) }) : t('shareEnded') }}</p></div>@if (s.on) {<button sc="danger" [attr.aria-label]="t('stopNow') + ', ' + s.to" [busy]="do.busy() === s.id" (click)="do.run('life.stop', { id: s.id }, undefined, s.id)">{{ t('stopNow') }}</button>}</div>
@@ -34,8 +34,8 @@ export class ShareRecord extends View {
 
 /** Copies the record that another hospital holds, with the code the patient got there. */
 @Component({ selector: 'sc-bring-record', imports: [UI], host: { class: 'stack' }, template: `
-  @if (made(); as m) {<div class="panel stack mid center" role="status"><sc-tile icon="check" color="#0B8457" /><p class="lead w6">{{ m.added ? t('brought', { x: m.added }) : t('broughtNone') }}</p><p class="muted">{{ m.from }}</p>@for (a of m.allergies; track a) {<sc-tag tone="warn" icon="alert">Allergic to {{ a }}</sc-tag>}</div><button sc [full]="true" (click)="done.emit()">{{ t('gotIt') }}</button>}
-  @else if (got.data(); as d) {<div class="row top"><sc-tile icon="home" color="#1657E8" /><p class="grow">{{ t('bringWhy') }}</p></div>
+  @if (made(); as m) {<div class="panel stack mid center" role="status"><sc-tile icon="check" /><p class="lead w6">{{ m.added ? t('brought', { x: m.added }) : t('broughtNone') }}</p><p class="muted">{{ m.from }}</p>@for (a of m.allergies; track a) {<sc-tag tone="warn" icon="alert">Allergic to {{ a }}</sc-tag>}</div><button sc [full]="true" (click)="done.emit()">{{ t('gotIt') }}</button>}
+  @else if (got.data(); as d) {<div class="row top"><sc-tile icon="home" /><p class="grow">{{ t('bringWhy') }}</p></div>
     <sc-pick [label]="t('whichHospital')" [(value)]="from" [options]="names()" /><sc-field [label]="t('theirCode')" [hint]="d.sampleCode ? t('sampleCodeHint', { x: d.sampleCode }) : ''" [(value)]="code" [max]="13" />
     @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}<button sc [full]="true" [off]="!from() || !code().trim()" [busy]="do.busy()" (click)="bring()">{{ t('bringNow') }}</button>}
   @else {<sc-loading [error]="got.error()" />}`, styles: `.center { align-items: center; text-align: center; }` })
@@ -57,7 +57,7 @@ export class BringRecord extends View {
   } @else {<sc-loading [error]="got.error()" />}
   @switch (open()) {@case ('add') {<sc-sheet [heading]="t('addRecord')" (closed)="open.set(null)"><sc-add-record [patientId]="patientId()" (done)="open.set(null)" /></sc-sheet>} @case ('bring') {<sc-sheet [heading]="t('bringRecord')" (closed)="open.set(null)"><sc-bring-record [patientId]="patientId()" (done)="open.set(null)" /></sc-sheet>} @case ('share') {<sc-sheet [heading]="t('shareRecord')" (closed)="open.set(null)"><sc-share-record [patientId]="patientId()" /></sc-sheet>}}
   @if (view(); as v) {<sc-sheet heading="Document" (closed)="view.set(null)"><img [src]="v" alt="Photo of the paper" /></sc-sheet>}`,
-  styles: `.card { border-color: transparent; border-radius: var(--round); box-shadow: var(--lift); } .top-card { display: flex; flex-direction: column; gap: 14px; } img { width: 100%; max-height: 60vh; object-fit: contain; }` })
+  styles: `.top-card { display: flex; flex-direction: column; gap: 14px; } img { width: 100%; max-height: 60vh; object-fit: contain; }` })
 export class Life extends View {
   readonly patientId = input.required<string>(); protected readonly do = doer(); protected readonly got = load('life.list', () => ({ patientId: this.patientId() }));
   protected readonly open = signal<null | 'add' | 'bring' | 'share'>(null); protected readonly view = signal<string | null>(null);

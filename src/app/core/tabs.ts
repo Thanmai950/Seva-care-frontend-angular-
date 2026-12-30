@@ -9,11 +9,11 @@ export const GROUPS: Group[] = ['Hospital', 'Money', 'People', 'You'];
 
 /** Words that patients and ward support see are translated. The desks are in English. */
 const TABS = {
-  home: ['t:home', 'home', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:care', 'care', 'You'], help: ['t:help', 'help', 'You'], family: ['t:family', 'family', 'You'],
-  tasks: ['t:tasks', 'tasks', 'Hospital'], work: ['t:myWork', 'calendar', 'You'], patients: ['Patients', 'doctor', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
+  home: ['t:home', 'home', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:care', 'care', 'You'], help: ['t:help', 'question', 'You'], family: ['t:family', 'family', 'You'],
+  tasks: ['t:tasks', 'tasks', 'Hospital'], work: ['t:myWork', 'work', 'You'], patients: ['Patients', 'family', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
   desk: ['Front desk', 'staff', 'Hospital'], bookings: ['Bookings', 'calendar', 'Hospital'], bills: ['Bills', 'bill', 'Money'], claims: ['Claims', 'shield', 'Money'], insurers: ['Insurers', 'staff', 'Money'],
-  orders: ['Medicines', 'pill', 'Hospital'], stock: ['Stock', 'box', 'Hospital'], blood: ['Blood bank', 'blood', 'Hospital'], today: ['Today', 'chart', 'Hospital'], reports: ['Reports', 'price', 'Hospital'], votes: ['Votes', 'vote', 'Hospital'],
-  approvals: ['Approvals', 'check', 'Money'], salaries: ['Salaries', 'wallet', 'Money'], spending: ['Spending', 'bill', 'Money'], staff: ['Staff', 'staff', 'People'], rota: ['Rota', 'clock', 'People'], activity: ['Activity', 'log', 'People'], setup: ['Setup', 'setup', 'Hospital'],
+  orders: ['Medicines', 'pill', 'Hospital'], stock: ['Stock', 'box', 'Hospital'], blood: ['Blood bank', 'blood', 'Hospital'], today: ['Today', 'home', 'Hospital'], reports: ['Reports', 'chart', 'Hospital'], votes: ['Votes', 'vote', 'Hospital'],
+  approvals: ['Approvals', 'check', 'Money'], salaries: ['Salaries', 'wallet', 'Money'], spending: ['Spending', 'price', 'Money'], staff: ['Staff', 'staff', 'People'], rota: ['Rota', 'clock', 'People'], activity: ['Activity', 'log', 'People'], setup: ['Setup', 'setup', 'Hospital'],
 } satisfies Record<string, [string, IconName, Group]>;
 type Key = keyof typeof TABS;
 

@@ -4,11 +4,11 @@ import { Icon, Wait } from './basics';
 import { View } from './view';
 
 export const stepWord = (key: string) => (key === 'care' ? 'careStep' : key);
-const COLOURS: Record<string, string> = { reception: '#3B4F86', doctor: '#1657E8', nurse: '#D0306A', lab: '#7A4DE8', pharmacy: '#0B8457', billing: '#A86A00', insurance: '#D85A06', insurer: '#D85A06', family: '#FFB627', support: '#0B7F8E' }, PALE = '#DCE5F6';
+const DONE = '#073B3A', NOW = '#FF7A59', LATER = '#E6E2D8';
 
 /**
- * The line on the floor. Finished steps run straight in their department's colour, the line turns
- * at the step happening now, and the part still to walk is pale.
+ * The line on the floor. Finished steps run straight in green, the line turns
+ * coral at the step happening now, and the part still to walk is pale.
  */
 @Component({ selector: 'sc-line', imports: [Icon, Wait], template: `
   @if (fold()) {<button type="button" class="link row tight fold" [attr.aria-expanded]="all()" (click)="all.set(!all())"><sc-icon name="check" [size]="18" class="good" />{{ t('stepsDone', { x: past().length }) }}</button>}
@@ -25,7 +25,7 @@ export class JourneyLine extends View {
   protected readonly fold = computed(() => this.past().length > 3 && this.past().length < this.steps().length);
   protected readonly stations = computed(() => {
     const s = this.steps(), list = [...(this.fold() && !this.all() ? this.past().slice(-1) : this.past()), ...s.filter(x => x['status'] === 'active'), ...s.filter(x => x['status'] === 'waiting')];
-    const colour = (x: Row) => (x['status'] === 'waiting' ? PALE : COLOURS[x['holder']] ?? '#3B4F86');
+    const colour = (x: Row) => (x['status'] === 'waiting' ? LATER : x['status'] === 'active' ? NOW : DONE);
     return list.map((x, i): Row => ({ ...x, color: colour(x), from: i ? colour(list[i - 1]) : null, right: x['status'] !== 'done', bend: i > 0 && x['status'] !== 'done' && list[i - 1]['status'] === 'done' }));
   });
   protected took(x: Row) { const m = x['done_at'] && x['started_at'] ? Math.round((x['done_at'] - x['started_at']) / 60_000) : 0; return m > 1 && m < 2880 ? `, ${this.span(m)}` : ''; }

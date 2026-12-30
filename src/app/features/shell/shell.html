@@ -1,12 +1,17 @@
 <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to the page</a>
 <header class="side dark">
-  <div class="row tight brand"><span class="logo"><sc-mark [size]="24" /></span><span class="w6 white grow name">{{ app.info()?.hospital }}</span>
-    <button class="me phone row tight" type="button" (click)="open.set('menu')"><sc-face [name]="app.me()?.name ?? ''" [size]="44" /><span class="grow"><span class="lead w6 white cut">{{ app.me()?.name }}</span><span class="small soft cut">{{ under() }}</span></span><span class="visually-hidden">your account</span></button><sc-bell (open)="open.set('notices')" /></div>
-  <nav class="big" aria-label="Main">@for (g of groups(); track g.name) {<div>@if (g.name) {<p class="small soft">{{ g.name }}</p>}@for (x of g.tabs; track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" /><span>{{ x.label }}</span></a>}</div>}</nav>
-  <button class="who row" type="button" (click)="open.set('menu')"><sc-face [name]="app.me()?.name ?? ''" [size]="42" /><span class="grow"><span class="w5 white cut">{{ app.me()?.name }}</span>@if (app.hat(); as h) {<span class="small soft cut">{{ hatName(h) }}</span>}</span><sc-icon name="menu" [size]="18" class="white" /></button>
+  <div class="row brand"><sc-mark /><div class="grow"><p class="lead w6 white cut">{{ app.info()?.hospital }}</p>@if (app.hat(); as h) {<p class="small soft cut">{{ hatName(h) }}</p>}</div></div>
+  <nav class="big" aria-label="Main">@for (g of groups(); track g.name) {<div>@if (g.name) {<p class="small soft">{{ g.name }}</p>}@for (x of g.tabs; track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" [size]="20" /><span>{{ x.label }}</span></a>}</div>}</nav>
+  <div class="more"><p class="small soft">Account and help</p>
+    <button type="button" (click)="open.set('notices')"><sc-icon name="bell" [size]="18" /><span>{{ t('notices') }}</span>@if (bell.count()) {<b class="num">{{ bell.count() }}</b>}</button>
+    <button type="button" [attr.aria-label]="'Your account, ' + app.me()?.name" (click)="open.set('menu')"><sc-icon name="user" [size]="18" /><span class="cut">{{ app.me()?.name }}</span></button>
+    <button type="button" (click)="open.set('password')"><sc-icon name="lock" [size]="18" /><span>{{ app.me()?.password ? 'Change password' : 'Set a password' }}</span></button>
+    @if (app.hat()) {<button type="button" (click)="open.set('guide')"><sc-icon name="question" [size]="18" /><span>{{ t('howItWorks') }}</span></button>}</div>
 </header>
-<main #main id="main" tabindex="-1"><sc-connection /><sc-first-time (open)="open.set('guide')" /><router-outlet /></main>
-@if (tabs().length > 1) {<nav class="bar" aria-label="Main">@for (x of bar(); track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" /><span>{{ x.label }}</span></a>}@if (rest().length) {<button type="button" [attr.aria-current]="inRest() || null" (click)="open.set('more')"><sc-icon name="more" /><span>{{ t('more') }}</span></button>}</nav>}
+<main #main id="main" tabindex="-1">
+  <div class="top dark row"><p class="place"><i aria-hidden="true"></i><span class="cut">{{ app.info()?.hospital }}</span></p><span class="grow"></span><sc-bell #bell (open)="open.set('notices')" /><button class="me" type="button" (click)="open.set('menu')"><sc-face [name]="app.me()?.name ?? ''" [size]="44" /><span class="visually-hidden">Your account, {{ app.me()?.name }}</span></button></div>
+  <sc-connection /><sc-first-time (open)="open.set('guide')" /><router-outlet /></main>
+@if (tabs().length > 1) {<nav class="bar dark" aria-label="Main">@for (x of bar(); track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" [size]="19" /><span>{{ x.label }}</span></a>}@if (rest().length) {<button type="button" [attr.aria-current]="inRest() || null" (click)="open.set('more')"><sc-icon name="more" [size]="19" /><span>{{ t('more') }}</span></button>}</nav>}
 
 @switch (open()) {
   @case ('more') {<sc-sheet [heading]="t('more')" (closed)="open.set(null)"><div class="list">@for (x of rest(); track x.key) {<a [routerLink]="'/' + x.key" (click)="open.set(null)"><sc-icon [name]="x.icon" /><span class="w5">{{ x.label }}</span></a>}</div></sc-sheet>}

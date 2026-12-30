@@ -7,7 +7,7 @@ import { UI, View } from '../../ui';
 class ResultForm extends View { readonly id = input.required<string>(); readonly done = output<void>(); protected readonly do = doer(); protected readonly result = signal(''); protected readonly plain = signal(''); protected readonly flagged = signal(false); protected async send() { if (await this.do.run('order.result', { id: this.id(), result: this.result(), plain: this.plain(), flagged: this.flagged() }, 'Result sent')) this.done.emit(); } }
 
 /** What doctors have ordered, the oldest first: medicines at the pharmacy, tests at the lab. */
-@Component({ selector: 'sc-orders', imports: [UI, ResultForm], template: `<sc-page [heading]="lab() ? 'Tests' : 'Medicines to give out'">@if (got.data(); as d) {@if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
+@Component({ selector: 'sc-orders', imports: [UI, ResultForm], template: `<sc-page [heading]="lab() ? 'Tests' : 'Medicines'" [big]="got.data() ? '' + todo().length : ''" [sub]="lab() ? 'waiting for a sample or a result' : 'waiting to be given out'" [alert]="late() ? late() + ' late' : null">@if (got.data(); as d) {@if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
   @if (d.returns.length) {<sc-section heading="Going home: take back unused medicines">@for (v of d.returns; track v.id) {<div class="card"><div class="row between wrap"><div class="basis"><p class="w6">{{ join(v.patient.name, v.bed?.number) }}</p><p class="muted">{{ unused(v) }}</p></div><button sc="line" [busy]="do.busy() === v.id" (click)="do.run('returns.accept', { visitId: v.id }, 'Done. Billing has been told', v.id)">{{ v.unused.length ? 'Returned, credit the bill' : 'Nothing to return' }}</button></div></div>}</sc-section>}
   <sc-section [heading]="'Waiting, ' + todo().length">@if (todo().length) {<div class="list">@for (o of todo(); track o.id) {<div class="wrap"><div class="basis"><p class="w6 lead">{{ o.name }}</p><p class="muted">{{ o.patient.name }}, {{ o.bed ? o.bed.number : 'outpatient' }}</p>
     @if (!lab()) {<p class="small" [class]="o.stock < o.need ? 'small bad-text' : 'small muted'">{{ o.need }} needed, {{ o.stock }} in stock. {{ o.details.dose }} at {{ o.details.times?.join(', ') }} for {{ o.details.days }} days</p>@if (o.patient.allergies.length) {<p class="small w5 bad-text">Allergic to {{ o.patient.allergies.join(', ') }}</p>}}</div>
@@ -20,6 +20,7 @@ class ResultForm extends View { readonly id = input.required<string>(); readonly
 export class Orders extends View {
   protected readonly got = load('orders.list'); protected readonly do = doer(); protected readonly result = signal<Row | null>(null); protected readonly lab = computed(() => this.role() === 'lab');
   protected readonly todo = computed(() => (this.got.data()?.orders ?? []).filter(o => o.status !== 'done')); protected readonly done = computed(() => (this.got.data()?.orders ?? []).filter(o => o.status === 'done'));
+  protected readonly late = computed(() => this.todo().filter(o => this.since(o.created_at) > (this.lab() ? 60 : 15)).length);
   protected take(o: Row) { return o.kind === 'scan' ? 'Start scan' : 'Sample taken'; }
   protected unused(v: Row) { return v.unused.length ? v.unused.map((u: Row) => `${u.qty} × ${u.name}`).join(', ') : 'Nothing to return'; }
 }

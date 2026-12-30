@@ -1,21 +1,23 @@
-<div class="wall dark">
-  <header class="col row between"><div class="row tight"><span class="logo"><sc-mark [size]="24" /></span><span class="lead w6 white">{{ app.info()?.hospital }}</span></div><div class="row tight"><button class="icon dark" type="button" aria-label="Change language" (click)="menu.set(true)"><sc-icon name="globe" /></button><button sc="line" (click)="app.go('signin')">Sign in</button></div></header>
-  <div class="hero col"><div class="words stack"><h1 class="white">One app for your health, from birth to today</h1><p class="lead soft">Book a doctor, follow every step at the hospital, pay the bill and keep each report for life.</p>
-    <div class="row wrap"><button sc="line" icon="calendar" (click)="app.go('signin')">Book a doctor</button><button sc="plain" [dark]="true" (click)="app.go('signin')">Track my visit</button></div></div>
-    <div class="scene" aria-hidden="true"><div class="who"><sc-face name="Dr Meera Nair" [size]="400" [bust]="true" [clear]="true" /></div>
-      <ol class="float life">@for (s of story; track s[1]) {<li><b class="small num">{{ s[0] }}</b><span class="spot" [style.background]="s[3]"><sc-icon class="white" [name]="s[2]" [size]="16" /></span><span class="small w6">{{ s[1] }}</span></li>}</ol></div></div>
-</div>
-<main class="col body">
+<header class="head wall dark" [class.signing]="signing"><svg sc-rings class="rings"></svg>
+  <svg class="beat" viewBox="0 0 390 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46h105l17-28 17 54 18-68 18 62 16-20h199" /></svg>
+  <div class="row between tight phone">@if (signing) {<button class="icon" type="button" aria-label="Back" (click)="app.go('')"><sc-icon name="back" /></button>}<p class="place"><i aria-hidden="true"></i><span>{{ app.info()?.hospital ?? product }}</span></p></div>
+  <div class="row desk"><sc-mark /><div class="grow"><p class="lead w6 white">{{ product }}</p><p class="small soft">{{ app.info()?.hospital }}</p></div></div>
+  <div class="words">
+    <p class="kick phone">{{ signing ? 'One pass, every role' : 'Universal hospital ERP' }}</p><p class="kick desk">Welcome</p>
+    <h1><span class="phone">{{ signing ? 'Sign In' : product }}</span><span class="desk">One workspace for every hospital role</span></h1>
+    <p class="sub"><span class="phone">{{ signing ? 'Use a mobile OTP, or the password you have set' : 'One system for patients, care teams and leadership' }}</span><span class="desk">Sign in with a mobile OTP or a password, or open a shared patient record with its code.</span></p></div>
+  <p class="small soft desk foot">{{ join(app.info()?.hospital, app.info()?.address, app.info()?.phone) }}@if (app.info()?.demo) {. This is a sample hospital with invented people and prices.}</p>
+</header>
+<main class="leaf">
   @if (app.infoError()) {<sc-notice>{{ app.infoError() }}</sc-notice>}
-  <div class="gives">@for (g of gives; track g[2]) {<div class="give stack tight"><sc-tile [icon]="g[0]" [color]="g[1]" [large]="true" /><h2 class="lead">{{ g[2] }}</h2><p class="muted">{{ g[3] }}</p></div>}</div>
-  @if (app.info(); as i) {
-    @if (i.doctors.length) {<section class="stack"><h2 class="title">Our doctors</h2><div class="docs">@for (d of i.doctors; track d.id) {<article class="doc"><div class="pic"><sc-face [name]="d.name" [size]="150" [bust]="true" [clear]="true" /></div><p class="w6 lead">{{ d.name }}</p><p class="muted small">{{ d.dept }}{{ d.dept && d.title ? '. ' : '' }}{{ d.title }}</p>@if (d.days) {<p class="small muted">{{ hours(d) }}</p>}<button sc="plain" [full]="true" [attr.aria-label]="'Book ' + d.name" (click)="app.go('signin')">Book</button></article>}</div></section>}
-    <div class="columns">
-      @if (i.rooms.length) {<section class="box-card stack"><h2 class="lead">Rooms and daily rates</h2><div class="list">@for (r of i.rooms; track r.category) {<div><sc-tile icon="bed" color="#3B4F86" /><div class="grow"><p class="w5">{{ roomName[r.category] ?? r.category }}</p><p class="small muted">{{ r.free ? r.free + ' of ' + r.total + ' free now' : 'Full right now' }}</p></div><p class="w6 num">{{ rupees(r.rate) }}</p></div>}</div></section>}
-      <div class="stack loose">@if (app.has('insurance')) {<section class="box-card stack"><h2 class="lead">Coming with health insurance?</h2><p class="muted">Bring your policy card and a photo ID, or add photos of them in the app before you arrive. For each charge, you will see what the policy covers, what it does not, and why.</p><p class="muted">India’s insurance regulator asks insurers to answer the first cashless request within one hour and the final one within three. The app shows both clocks to you and to our insurance desk.</p></section>}
-        <section class="box-card row wrap"><sc-tile icon="lock" color="#D85A06" /><div class="basis"><h2 class="lead">Are you a doctor at another hospital?</h2><p class="muted small">Open a patient’s record with the code they give you.</p></div><a class="btn plain" routerLink="/record">Open a record</a></section></div>
-    </div>
+  @if (!signing) {<section class="stack mid phone"><h2 class="small muted">Enter as</h2>
+    <div class="list doors">@for (d of doors; track d[0]) {<button type="button" (click)="enter(d[0], d[4])"><sc-tile [icon]="d[1]" /><span class="grow"><span class="lead w5 block">{{ d[2] }}</span><span class="muted block">{{ d[3] }}</span></span><sc-tag [class.lime]="d[4] === 'OTP'">{{ d[4] }}</sc-tag></button>}</div>
+    <h2 class="small muted">What this hospital uses</h2><ul class="chips parts">@for (p of parts; track p[0]) {<li [class.on]="app.has(p[0])">{{ p[1] }}: {{ app.has(p[0]) ? 'On' : 'Off' }}</li>}</ul>
+    <button sc [full]="true" icon="ahead" class="after" (click)="enter()">Continue to Sign In</button><a class="btn quiet" routerLink="/record">Open a record with a code</a></section>}
+  <sc-sign-form [class.desk]="!signing" />
+  @if (!signing && app.info(); as i) {
+    @if (i.doctors.length) {<section class="section"><h2 class="lead">Our doctors</h2><div class="list docs">@for (d of i.doctors; track d.id) {<article><sc-face [name]="d.name" /><div class="grow"><p class="w6">{{ d.name }}</p><p class="muted small">{{ join(d.dept, d.days && hours(d)) }}</p></div><button sc="line" [attr.aria-label]="'Book ' + d.name" (click)="enter('patient')">Book</button></article>}</div></section>}
+    @if (i.rooms.length) {<section class="section"><h2 class="lead">Rooms and daily rates</h2><div class="list">@for (r of i.rooms; track r.category) {<div><sc-tile icon="bed" /><div class="grow"><p class="w5">{{ roomName[r.category] ?? r.category }}</p><p class="small muted">{{ r.free ? r.free + ' of ' + r.total + ' free now' : 'Full right now' }}</p></div><p class="w6 num">{{ rupees(r.rate) }}</p></div>}</div></section>}
+    @if (app.has('insurance')) {<section class="section"><h2 class="lead">Coming with health insurance?</h2><p class="muted">Bring your policy card and a photo ID, or add photos of them in the app before you arrive. For each charge, you will see what the policy covers, what it does not, and why.</p><p class="muted">India’s insurance regulator asks insurers to answer the first cashless request within one hour and the final one within three. The app shows both clocks to you and to our insurance desk.</p></section>}
   }
 </main>
-<footer><div class="col row between wrap"><p class="muted">{{ join(app.info()?.hospital, app.info()?.address, app.info()?.phone) }}. {{ app.info()?.demo ? 'This is a sample hospital with invented people and prices.' : '' }} The app is {{ product }}.</p><button sc="quiet" (click)="app.go('signin')">Staff sign in</button></div></footer>
-@if (menu()) {<sc-sheet heading="Language" (closed)="menu.set(false)"><sc-pick label="The app’s language" [options]="langs" [value]="app.lang()" (valueChange)="app.setLang($event); menu.set(false)" /></sc-sheet>}

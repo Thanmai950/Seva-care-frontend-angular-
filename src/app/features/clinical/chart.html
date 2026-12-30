@@ -1,6 +1,5 @@
 @if (got.data(); as d) {
-<sc-page>
-  <header class="row head"><svg class="bow" viewBox="0 0 390 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V8Q195 38 390 8V27Z" fill="currentColor" /></svg>@if (back()) {<button class="icon" type="button" aria-label="Back to patients" (click)="app.go('patients')"><sc-icon name="back" /></button>}<sc-face [name]="d.visit.patient.name" [size]="58" /><div class="grow"><h2 class="title">{{ d.visit.patient.name }}</h2><p class="muted small">{{ about() }}</p></div></header>
+<sc-page [heading]="d.visit.patient.name" [kick]="d.visit.bed ? d.visit.bed.ward + ', ' + d.visit.bed.number : 'Token ' + d.visit.token" [sub]="join(about(), d.blood)" [back]="back()" (goBack)="app.go('patients')">
   <div class="card stack tight"><p class="w5">{{ d.visit.bed ? d.visit.bed.ward + ', ' + d.visit.bed.number : 'Token ' + d.visit.token }}. {{ d.visit.reason }}</p>@if (d.blood) {<sc-tag tone="bad" icon="blood">Blood group {{ d.blood }}</sc-tag>}
     @if (d.visit.patient.allergies.length) {<sc-notice>Allergic to {{ d.visit.patient.allergies.join(', ') }}</sc-notice>} @else {<p class="small muted">No known allergies recorded</p>}
     @if (live()) {<button sc="quiet" icon="edit" (click)="start('allergy')">{{ doc() ? 'Correct allergies or blood group' : 'Correct allergies' }}</button>}</div>

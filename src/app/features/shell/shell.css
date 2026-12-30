@@ -1,17 +1,18 @@
-:host { display: flex; flex-direction: column; height: 100dvh; }
-main { flex: 1; min-width: 0; overflow: auto; position: relative; } main:focus { outline: 0; }
-.skip { position: absolute; left: 8px; top: -60px; background: #fff; color: var(--ink); padding: 12px 16px; z-index: 5; border-radius: 12px; } .skip:focus { top: 8px; }
-.side { background: var(--brand); padding: max(10px, env(safe-area-inset-top)) 10px 10px 16px; } .big, .who, .name, .logo { display: none; } .me { flex: 1; min-width: 0; }
-.cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:host { display: flex; height: 100dvh; position: relative; }
+main { flex: 1; min-width: 0; overflow: auto; position: relative; isolation: isolate; background: #fff; } main:focus { outline: 0; }
+.skip { position: absolute; left: 8px; top: -60px; background: #fff; color: var(--ink); padding: 12px 16px; z-index: 5; border-radius: 22px; } .skip:focus { top: 8px; }
+.side { display: none; } .cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a, .bar button { text-decoration: none; }
-.bar { display: flex; background: #fff; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); box-shadow: 0 -6px 20px rgb(22 64 160 / .08); position: relative; }
-.bar > * { flex: 1; min-width: 0; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ink2); }
-.bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar sc-icon { padding: 3px 14px; border-radius: 14px; } .bar [aria-current] { color: var(--brand-dark); font-weight: 800; } .bar [aria-current] sc-icon { color: #fff; background: var(--brand); }
+.top { background: var(--brand); padding: max(16px, env(safe-area-inset-top)) 24px 10px; gap: 8px; } .top > * { position: relative; z-index: 3; }
+.place { display: flex; align-items: center; gap: 8px; min-width: 0; background: var(--brand-dark); color: #fff; border-radius: 16px; padding: 5px 14px; font-size: 13px; line-height: 20px; font-weight: 600; } .place i { width: 8px; height: 8px; border-radius: 50%; background: var(--sun); flex: none; } .me { border-radius: 50%; } .me sc-face { background: var(--sun); color: var(--brand); }
+.bar { position: absolute; z-index: 4; inset: auto 16px calc(16px + env(safe-area-inset-bottom)); display: flex; gap: 2px; background: var(--brand); border-radius: 32px; padding: 5px; box-shadow: 0 10px 24px rgb(7 59 58 / .22); }
+.bar > * { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--on-brand); border-radius: 26px; padding: 0 4px; text-align: center; }
+.bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar sc-icon { color: inherit; } .bar [aria-current] { color: var(--brand); background: var(--sun); }
 @media (min-width: 900px) {
-  :host { flex-direction: row; } .bar, .phone { display: none; } .name { display: block; } .logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: var(--night); flex: none; }
-  .side { width: 244px; padding: 20px 14px 14px; display: flex; flex-direction: column; gap: 20px; } .brand { font-size: 17px; line-height: 1.2; }
-  .big { display: flex; flex-direction: column; gap: 16px; flex: 1; overflow: auto; margin: 0 -4px; padding: 4px; } .big div { display: flex; flex-direction: column; gap: 4px; } .big p { padding: 0 14px 4px; }
-  .big a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 14px; border-radius: 14px; color: #fff; font-weight: 600; } .big a sc-icon { color: var(--on-brand); } .big a:hover { background: var(--brand-dark); } .big [aria-current], .big [aria-current]:hover { background: #fff; color: var(--brand-dark); font-weight: 700; } .big [aria-current] sc-icon { color: var(--brand); }
-  .who { display: flex; padding: 10px; border-radius: 16px; background: var(--brand-dark); } .who:hover { background: var(--night); }
+  .bar, .top { display: none; } main { background: var(--floor); }
+  .side { width: 256px; flex: none; background: var(--brand); padding: 20px; display: flex; flex-direction: column; gap: 24px; } .brand .lead { line-height: 1.25; }
+  .big { display: flex; flex-direction: column; gap: 14px; flex: 1; overflow: auto; margin: 0 -6px; padding: 4px 6px; } .big div { display: flex; flex-direction: column; gap: 2px; } .big p, .more p { padding: 0 16px 4px; }
+  .big a, .more button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 16px; border-radius: 22px; color: var(--on-brand); font-weight: 600; font-size: 14px; } .big sc-icon, .more sc-icon { color: inherit; } .big a:hover, .more button:hover { background: var(--brand-dark); } .big [aria-current], .big [aria-current]:hover { background: var(--sun); color: var(--brand); }
+  .more { border-top: 1px solid var(--brand-dark); padding-top: 14px; display: flex; flex-direction: column; } .more button { color: #fff; min-height: 40px; } .more b { margin-inline-start: auto; background: var(--bad-soft); color: var(--warn); border-radius: 12px; padding: 0 8px; font-size: 12px; line-height: 20px; }
 }
-@media (max-width: 899px) { main ::ng-deep sc-first-time { display: block; background: var(--brand); padding: 2px 12px 8px; } main ::ng-deep sc-first-time:not(:has(.strip)) { display: none; } main ::ng-deep sc-first-time .strip { border: 0; border-radius: 16px; } }
+@media (max-width: 899px) { main ::ng-deep sc-first-time, main ::ng-deep sc-connection { display: block; background: var(--brand); position: relative; z-index: 3; } main ::ng-deep sc-first-time:has(.strip), main ::ng-deep sc-connection:has(.strip) { padding: 4px 24px 8px; } main ::ng-deep .strip { border: 0; border-radius: 24px; } }

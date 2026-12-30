@@ -7,7 +7,7 @@ import { BillView, PastBills } from './bill-view';
 /** The family's bill: the visit happening now, or an earlier one. */
 @Component({ selector: 'sc-my-bill', imports: [UI, BillView, MyInsurance, PastBills], template: `@if (home.data(); as d) {
   @if (old() ?? d.visit?.id; as id) {<sc-bill-view [visitId]="id" [back]="!!old()" [past]="old() ? [] : ended()" [cover]="!old() && cover()" (goBack)="old.set(null)" (pick)="old.set($event)" />}
-  @else {<sc-page heading="Bill" [narrow]="true">@if (ended().length) {<sc-past-bills [list]="ended()" (open)="old.set($event)" />} @else {<sc-empty icon="bill">Bills will appear here once you check in</sc-empty>}@if (cover()) {<sc-my-insurance [patientId]="pid()!" />}</sc-page>}
+  @else {<sc-page [heading]="t('bill')" [kick]="app.hat()?.name">@if (ended().length) {<sc-past-bills [list]="ended()" (open)="old.set($event)" />} @else {<sc-empty icon="bill">Bills will appear here once you check in</sc-empty>}@if (cover()) {<sc-my-insurance [patientId]="pid()!" />}</sc-page>}
   } @else {<sc-loading [error]="home.error()" />}` })
 export class MyBill extends View {
   protected readonly home = load('home', this.ofPatient);

@@ -9,7 +9,7 @@ const PRESET: Record<string, string[]> = { clinic: ['pharmacy', 'lab'], hospital
 const lines = (x: string) => x.split(/\n|,/).map(v => v.trim()).filter(Boolean);
 
 /** Name, size and what the hospital offers. The menus follow from this. */
-@Component({ selector: 'sc-details', imports: [UI], template: `<sc-page heading="Hospital details" [narrow]="true" [back]="true" (goBack)="goBack.emit()"><sc-field label="Hospital name" [(value)]="name" /><sc-field label="Phone for patients (optional)" keys="tel" [(value)]="phone" /><sc-field label="Address (optional)" [(value)]="address" />
+@Component({ selector: 'sc-details', imports: [UI], template: `<sc-page heading="Hospital details" kick="Setup" [narrow]="true" [back]="true" (goBack)="goBack.emit()"><sc-field label="Hospital name" [(value)]="name" /><sc-field label="Phone for patients (optional)" keys="tel" [(value)]="phone" /><sc-field label="Address (optional)" [(value)]="address" />
   <sc-pick label="What are you setting up?" [value]="kind()" (valueChange)="choose($event)" [options]="[['clinic', 'Clinic, no beds'], ['hospital', 'Hospital'], ['large', 'Hospital with theatres']]" />
   <sc-section heading="What you offer">@for (p of all; track p[0]) {@if (parts().includes('wards') || !['theatre', 'blood'].includes(p[0])) {<sc-toggle [label]="p[1]" [hint]="p[2]" [value]="parts().includes(p[0])" (valueChange)="flip(p[0], $event)" />}}</sc-section>
   <sc-field label="Departments" [many]="true" [(value)]="depts" hint="One on each line, for example General medicine" />@if (parts().includes('theatre') && parts().includes('wards')) {<sc-field label="Operation theatres" [many]="true" [(value)]="theatres" hint="One on each line" />}

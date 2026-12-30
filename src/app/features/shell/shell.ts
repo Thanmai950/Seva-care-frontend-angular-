@@ -25,7 +25,6 @@ export class Shell extends View {
   protected readonly at = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), startWith(null), map(() => { const k = this.router.url.split(/[/?#]/)[1]; return k === 'life' ? 'care' : k; })));
   protected readonly inRest = computed(() => this.rest().some(x => x.key === this.at()));
   protected hatName(h: Hat) { return h.type === 'staff' ? this.roleName[h.role!] : h.type === 'patient' ? 'My own care' : `Attender for ${h.name}`; }
-  protected readonly under = computed(() => { const h = this.app.hat(); return this.join(h && this.hatName(h), this.app.info()?.hospital); });
   protected wear(h: Hat) { this.open.set(null); this.app.wear(h); }
   protected leave() { this.open.set(null); this.app.leave(); }
   constructor() {

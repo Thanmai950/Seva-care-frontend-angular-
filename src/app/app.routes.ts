@@ -14,7 +14,7 @@ const allowed = (route: ActivatedRouteSnapshot) => { const s = inject(Session); 
 const welcome = () => import('./features/welcome/welcome').then(m => m.Welcome);
 export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [start], loadComponent: welcome },
-  { path: 'signin', canActivate: [start], loadComponent: () => import('./features/welcome/sign-in').then(m => m.SignIn) },
+  { path: 'signin', canActivate: [start], loadComponent: welcome },
   { path: 'record', loadComponent: () => import('./features/life/open-record').then(m => m.OpenRecord) },
   {
     path: '', canActivate: [signedIn], canActivateChild: [allowed], loadComponent: () => import('./features/shell/shell').then(m => m.Shell),

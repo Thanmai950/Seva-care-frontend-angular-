@@ -5,7 +5,7 @@ import { UI, View } from '../../ui';
 import { Stepper } from '../../ui/stepper';
 
 /** The day in each theatre. An operation can start only when every safety check is ticked. */
-@Component({ selector: 'sc-theatre', imports: [UI, Stepper], template: `<sc-page heading="Operation theatre"><sc-stepper aside unit="Day" [label]="day() === today() ? 'Today' : dateLabel(day())" (move)="day.set(plus(day(), $event))" />
+@Component({ selector: 'sc-theatre', imports: [UI, Stepper], template: `<sc-page heading="Theatre" [kick]="next() ? 'Next operation' : 'Operations'" [sub]="next() ?? 'Nothing left to start on this day'"><sc-stepper aside unit="Day" [label]="day() === today() ? 'Today' : dateLabel(day())" (move)="day.set(plus(day(), $event))" />
   @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
   @if (got.data(); as d) {@if (!d.theatres.length) {<sc-empty icon="theatre">An administrator can add theatres in Setup</sc-empty>} @else {<div class="grid" style="--min: 320px; gap: 24px">@for (r of rooms(); track r.name) {<sc-section [heading]="r.name">@for (o of r.list; track o.id) {<article class="card stack mid" [class.on]="o.status === 'running'"><div class="row between"><p class="w6 num">{{ clockTime(o.start_at) }}, {{ o.minutes }} min</p>@if (o.status === 'running') {<sc-wait [from]="o.began_at" [limit]="o.minutes" />} @else {<sc-tag [tone]="o.status === 'done' ? 'good' : 'plain'">{{ o.status === 'done' ? 'Finished' : 'Planned' }}</sc-tag>}</div>
     <div><p class="lead w6">{{ o.name }}</p><p>{{ join(o.patient?.name, o.bed) }}</p><p class="small muted">{{ o.doctor }}</p>@if (o.patient?.allergies.length) {<p class="small w5 bad-text">Allergic to {{ o.patient.allergies.join(', ') }}</p>}</div>
@@ -17,5 +17,6 @@ export class Theatre extends View {
   protected readonly day = signal(this.today()); protected readonly got = load('theatre.day', () => ({ day: this.day() })); protected readonly do = doer(); protected readonly plus = dayPlus;
   protected readonly safe = [['identity', 'Right patient'], ['consent', 'Consent signed'], ['site', 'Right place marked'], ['allergies', 'Allergies read out'], ['fasting', 'Empty stomach']];
   protected readonly hands = computed(() => ['doctor', 'nurse'].includes(this.role() ?? ''));
+  protected readonly next = computed(() => { const o = this.got.data()?.list.find(x => x.status === 'running') ?? this.got.data()?.list.find(x => x.status === 'planned'); return o ? this.join(this.clockTime(o.start_at), o.name, o.patient?.name, o.theatre) : null; });
   protected readonly rooms = computed(() => { const d = this.got.data(); return d ? [...new Set<string>([...d.theatres, ...d.list.map(o => o.theatre as string)])].map(name => ({ name, list: d.list.filter(o => o.theatre === name) })) : []; });
 }
