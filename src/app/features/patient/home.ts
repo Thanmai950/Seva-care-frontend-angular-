@@ -12,7 +12,7 @@ import { Now } from './now';
     <div class="columns"><div class="stack loose">
       @if (d.visit?.doctor; as x) {<div class="card row"><sc-face [name]="x.name" [lit]="true" /><div class="grow"><p class="w6">{{ x.name }}</p><p class="small muted">{{ join(x.dept, d.visit!.place) }}</p></div>@if (d.visit!.status === 'booked') {<sc-tag tone="good">{{ t('token') }} {{ d.visit!.token }}</sc-tag>}</div>}
       @if (d.claim?.ask && d.access.pay) {<sc-ask-card [patientId]="pid()!" [ask]="d.claim!.ask!" [kinds]="d.claim!.askKinds" />}
-      @if (meds().length) {<sc-section [heading]="t('todayMeds')"><div class="list">@for (m of meds(); track m.id) {<div><sc-tile icon="pill" /><div class="grow"><p class="w5">{{ m.name }}</p><p class="small muted">{{ m.details.times.join(', ') }}</p></div>@if (m.next) {<sc-tag [icon]="'clock'">{{ clockTime(m.next) }}</sc-tag>}</div>}</div></sc-section>}
+      @if (meds().length) {<sc-section [heading]="t('todayMeds')"><div class="list">@for (m of meds(); track m.id) {<div><sc-tile icon="pill" /><div class="grow"><p class="w5">{{ m.name }}</p><p class="small muted">{{ times(m.details) }}</p></div>@if (m.next) {<sc-tag [icon]="'clock'">{{ clockTime(m.next) }}</sc-tag>}</div>}</div></sc-section>}
       @if (d.upcoming.length) {<sc-section [heading]="t('upcoming')"><div class="list">@for (u of d.upcoming; track u.id) {<div class="wrap"><div class="basis"><p class="w6">{{ u.doctor?.name }}</p><p class="small muted">{{ dateLabel(u.date) }}. {{ t('token') }} {{ u.token }}</p></div><div class="row tight"><button sc="quiet" (click)="move.set($any(u))">{{ t('changeDay') }}</button><sc-sure kind="quiet" [label]="t('cancel')" [sure]="t('cancel') + '?'" [busy]="do.busy()" (done)="do.run('visit.cancel', { visitId: u.id }, 'Booking cancelled')" /></div></div>}</div>@if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}</sc-section>}
       <button sc="line" class="full" icon="calendar" (click)="book.set(true)">{{ t('bookVisit') }}</button></div>
       <div class="stack loose">
@@ -30,5 +30,6 @@ import { Now } from './now';
 export class Home extends View {
   protected readonly got = load('home', this.ofPatient); protected readonly do = doer(); protected readonly book = signal(false); protected readonly move = signal<Moving | null>(null);
   private readonly care = load('care', () => { const patientId = this.pid(), h = this.app.hat(); return patientId && (h?.type === 'patient' || h?.canMedical) ? { patientId } : null; });
+  protected times(d: any) { return d.times.map((x: string) => this.clockTime(Date.parse(`2026-01-01T${x}:00+05:30`))).join(', '); }
   protected readonly meds = computed(() => (this.care.data()?.medicines ?? []).slice(0, 5));
 }
