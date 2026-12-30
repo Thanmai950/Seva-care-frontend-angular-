@@ -13,5 +13,5 @@ const page = readFileSync(join(from, 'index.html'), 'utf8')
   .replace(/<base href="\/"\s*\/?>/, '')
   .replace('</body>', '<script src="app.js"></script></body>')
   .replace(/<title>.*?<\/title>/, `<title>SevaCare</title>
-    <meta name="claude:search" content="Working preview of SevaCare, a hospital ERP with 13 roles: patients, family attenders, doctors, nurses, front desk, billing, insurance, pharmacy, lab, ward support, admin, chairman and board. Set up a new hospital from nothing, or sign in as any of 20 sample people to follow a visit, keep a health record from birth, see and split a bill, handle insurance claims and call for help. Built in Angular. Clear blue with white cards and drawn faces. Also known as HMS or HMIS.">`);
+    <meta name="claude:search" content="Working preview of SevaCare, a hospital ERP with 13 roles: patients, family attenders, doctors, nurses, front desk, billing, insurance, pharmacy, lab, ward support, admin, chairman and board. Set up a new hospital from nothing, or sign in as any of 20 sample people to follow a visit, keep a health record from birth, see and split a bill, handle insurance claims and call for help. Built in Angular. dark green and lime with white cards and drawn faces. Also known as HMS or HMIS.">`);
 writeFileSync(join(to, 'index.html'), page);
