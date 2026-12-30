@@ -135,8 +135,10 @@ export async function seed(store: Store, now: number) {
     const b = await at(0, 'reception', 'visit.book', { patientId: id, doctorId: ids.get('drarjun'), date: today, reason: ['Follow-up for sugar', 'Fever for three days', 'Cough'][i] }); queue.push(b.id);
   }
   const mine = await at(0, 'asha', 'visit.book', { patientId: asha, doctorId: ids.get('drarjun'), date: today, reason: 'Headache and tiredness' });
-  for (const [i, id] of [...queue, mine.id].entries()) { await store.update('visits', id, { created_at: now - (300 - i) * MIN }); await at(50 - i * 6, 'reception', 'visit.arrive', { visitId: id }).catch(e => { if (!(e instanceof AppError)) throw e; }); }
-  await at(8, 'drarjun', 'opd.call', { visitId: queue[0] }).catch(e => { if (!(e instanceof AppError)) throw e; });
+  // Just after midnight, today's patients came a moment ago and not yesterday.
+  const today0 = Math.floor((now - Date.parse(today + 'T00:00:00+05:30')) / MIN);
+  for (const [i, id] of [...queue, mine.id].entries()) { await store.update('visits', id, { created_at: now - (300 - i) * MIN }); await at(Math.min(50 - i * 6, today0), 'reception', 'visit.arrive', { visitId: id }); }
+  await at(Math.min(8, today0), 'drarjun', 'opd.call', { visitId: queue[0] });
 
   await newer(store, now, ids, at, { beds, suresh: v.id });
   await leadership(store, now, ids, at);
@@ -250,7 +252,7 @@ async function leadership(store: Store, now: number, ids: Map<string, string>, a
   await store.insert('leaves', { id: newId(), user_id: ids.get('drfathima'), from_day: day(5), to_day: day(7), reason: 'Family wedding', status: 'asked', created_at: now - D * MIN });
   const spent: [ago: number, category: string, payee: string, rupees: number][] = [[24, 'salaries', 'Ward support, December', 24000], [20, 'medicines', 'Sri Balaji Pharma Distributors', 8600], [16, 'power_water', 'City electricity board', 6400], [9, 'food', 'Annapurna Caterers', 2800], [6, 'repairs', 'Lift maintenance', 1850], [1, 'supplies', 'MedLine Supplies', 3240]];
   for (const [ago, category, payee, rupees] of spent) await store.insert('expenses', { id: newId(), day: day(-ago), category, payee, amount: rupees * 100, status: 'recorded', by_id: ids.get('admin'), created_at: now - ago * DAY });
-  await at(D + 40, 'admin', 'expense.add', { day: day(-1), category: 'equipment', payee: 'Two patient monitors, Medisys India', amount: 185000_00 });
+  await at(D + 40, 'admin', 'expense.add', { day: dayOf(now - (D + 40) * MIN), category: 'equipment', payee: 'Two patient monitors, Medisys India', amount: 185000_00 });
   const [rukmini] = await store.find('visits', { reason: 'Hip fracture care' });
   await at(70, 'billing', 'discount.ask', { visitId: rukmini.id, amount: 2000_00, reason: 'The family is short of money. The son has asked for help' });
   const m = await at(2 * D, 'chairman', 'motion.add', { title: 'Buy a second ultrasound machine', text: 'Patients wait up to two days for a scan. A second machine costs about ₹18 lakh and should pay for itself in three years.' });

@@ -1,11 +1,11 @@
 <header class="head wall dark" [class.signing]="signing"><svg sc-rings class="rings"></svg>
   <svg class="beat" viewBox="0 0 390 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46h105l17-28 17 54 18-68 18 62 16-20h199" /></svg>
-  <div class="row between tight phone">@if (signing) {<button class="icon" type="button" aria-label="Back" (click)="app.go('')"><sc-icon name="back" /></button>}<p class="place"><i aria-hidden="true"></i><span>{{ app.info()?.hospital ?? product }}</span></p></div>
+  <div class="row between tight phone">@if (!signing) {<button class="icon" type="button" aria-label="Back" (click)="app.go('')"><sc-icon name="back" /></button>}<p class="place"><i aria-hidden="true"></i><span>{{ app.info()?.hospital ?? product }}</span></p></div>
   <div class="row desk"><sc-mark /><div class="grow"><p class="lead w6 white">{{ product }}</p><p class="small soft">{{ app.info()?.hospital }}</p></div></div>
   <div class="words">
-    <p class="kick phone">{{ signing ? 'One pass, every role' : 'Universal hospital ERP' }}</p><p class="kick desk">Welcome</p>
+    <p class="kick phone">{{ signing ? 'Welcome' : 'Universal hospital ERP' }}</p><p class="kick desk">Welcome</p>
     <h1><span class="phone">{{ signing ? 'Sign In' : product }}</span><span class="desk">One workspace for every hospital role</span></h1>
-    <p class="sub"><span class="phone">{{ signing ? 'Use a mobile OTP, or the password you have set' : 'One system for patients, care teams and leadership' }}</span><span class="desk">Sign in with a mobile OTP or a password, or open a shared patient record with its code.</span></p></div>
+    <p class="sub"><span class="phone">{{ signing ? 'Patients, family, doctors and staff all sign in here' : 'One system for patients, care teams and leadership' }}</span><span class="desk">Sign in with a mobile OTP or a password, or open a shared patient record with its code.</span></p></div>
   <p class="small soft desk foot">{{ join(app.info()?.hospital, app.info()?.address, app.info()?.phone) }}@if (app.info()?.demo) {. This is a sample hospital with invented people and prices.}</p>
 </header>
 <main class="leaf">
@@ -15,9 +15,10 @@
     <h2 class="small muted">What this hospital uses</h2><ul class="chips parts">@for (p of parts; track p[0]) {<li [class.on]="app.has(p[0])">{{ p[1] }}: {{ app.has(p[0]) ? 'On' : 'Off' }}</li>}</ul>
     <button sc [full]="true" icon="ahead" class="after" (click)="enter()">Continue to Sign In</button><a class="btn quiet" routerLink="/record">Open a record with a code</a></section>}
   <sc-sign-form [class.desk]="!signing" />
-  @if (!signing && app.info(); as i) {
+  @if (signing) {<a class="btn quiet phone about" routerLink="/about">About {{ app.info()?.hospital ?? 'this hospital' }}</a>}
+  @if (app.info(); as i) {<div class="info" [class.desk]="signing">
     @if (i.doctors.length) {<section class="section"><h2 class="lead">Our doctors</h2><div class="list docs">@for (d of i.doctors; track d.id) {<article><sc-face [name]="d.name" /><div class="grow"><p class="w6">{{ d.name }}</p><p class="muted small">{{ join(d.dept, d.days && hours(d)) }}</p></div><button sc="line" [attr.aria-label]="'Book ' + d.name" (click)="enter('patient')">Book</button></article>}</div></section>}
     @if (i.rooms.length) {<section class="section"><h2 class="lead">Rooms and daily rates</h2><div class="list">@for (r of i.rooms; track r.category) {<div><sc-tile icon="bed" /><div class="grow"><p class="w5">{{ roomName[r.category] ?? r.category }}</p><p class="small muted">{{ r.free ? r.free + ' of ' + r.total + ' free now' : 'Full right now' }}</p></div><p class="w6 num">{{ rupees(r.rate) }}</p></div>}</div></section>}
     @if (app.has('insurance')) {<section class="section"><h2 class="lead">Coming with health insurance?</h2><p class="muted">Bring your policy card and a photo ID, or add photos of them in the app before you arrive. For each charge, you will see what the policy covers, what it does not, and why.</p><p class="muted">India’s insurance regulator asks insurers to answer the first cashless request within one hour and the final one within three. The app shows both clocks to you and to our insurance desk.</p></section>}
-  }
+  </div>}
 </main>

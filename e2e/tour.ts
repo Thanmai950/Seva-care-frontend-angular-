@@ -8,7 +8,7 @@ const size = { phone: { width: 390, height: 844 }, tablet: { width: 1024, height
 for (const [name, kind] of people) {
   const page = await (await browser.newContext({ viewport: size[kind], timezoneId: 'Asia/Kolkata' })).newPage(); page.setDefaultTimeout(8000);
   page.on('pageerror', e => console.log(name, 'ERROR', e.message));
-  await page.goto(base + '/signin'); await page.getByRole('button', { name: new RegExp('^' + name) }).first().click(); await page.getByRole('textbox', { name: /OTP sent to/ }).waitFor(); await page.getByRole('button', { name: 'Verify & Enter', exact: true }).click(); await page.waitForTimeout(700);
+  await page.goto(base + '/signin'); await page.getByRole('button', { name: 'Choose a sample login' }).click(); await page.getByRole('dialog').getByRole('button', { name: new RegExp('^' + name) }).first().click(); await page.getByRole('textbox', { name: /OTP sent to/ }).waitFor(); await page.getByRole('button', { name: 'Verify & Enter', exact: true }).click(); await page.waitForTimeout(700);
   const seen = async (label: string) => {
     await page.waitForTimeout(600); const more = await page.evaluate(() => { const m = document.querySelector('main')!; return m.scrollHeight - m.clientHeight; }); if (more > 0) await page.setViewportSize({ width: size[kind].width, height: Math.min(2400, size[kind].height + more) }); await page.waitForTimeout(150); await page.screenshot({ path: `${shots}/${name.replace(/\W/g, '')}-${kind}-${label.replace(/\W/g, '')}.png` });
     const bad = await page.evaluate(() => { const w = innerWidth, out: string[] = []; if (document.documentElement.scrollWidth > w + 1) out.push('page scrolls sideways');

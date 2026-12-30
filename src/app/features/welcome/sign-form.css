@@ -1,4 +1,4 @@
 :host { display: flex; flex-direction: column; gap: 32px; } .desk { display: none; }
 .langs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .langs button { text-align: center; border-radius: 22px; background: var(--well); font-size: 13px; font-weight: 600; } .langs [aria-checked='true'] { background: var(--brand); color: #fff; }
-.has { position: relative; } .lime { position: absolute; right: 14px; bottom: 13px; background: var(--sun); color: var(--brand); } .samples h2 { font-size: 20px; } .samples .card { display: flex; }
-@media (min-width: 900px) { form, .samples { background: #fff; border-radius: var(--round); padding: 24px; } .desk { display: block; font-size: 26px; } .langs { order: 0; } }
+.has { position: relative; } .lime { position: absolute; right: 14px; bottom: 13px; background: var(--sun); color: var(--brand); } .samples .card { display: flex; }
+@media (min-width: 900px) { form { background: #fff; border-radius: var(--round); padding: 24px; } .desk { display: block; font-size: 26px; } .langs { order: 0; } }
