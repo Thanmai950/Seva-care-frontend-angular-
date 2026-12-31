@@ -35,3 +35,19 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screenshots, path: website/shots }
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with: { path: website/dist-preview/public }
+
+  # The sample hospital, for anyone to try: https://thanmai950.github.io/Seva-care-frontend-angular-/
+  # Needs Settings > Pages > Source: GitHub Actions.
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

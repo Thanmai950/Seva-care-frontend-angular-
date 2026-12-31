@@ -18,6 +18,8 @@ Press **Sign in** and choose any sample person, or type a number from the list b
 
 `npm run build:preview` makes `dist-preview/site`: the whole website with a sample hospital inside, which needs no server. It can also show how an empty hospital is set up.
 
+The same sample is online at **https://thanmai950.github.io/Seva-care-frontend-angular-/** (GitHub Pages). Every push to `main` that passes the checks replaces it. It has no server: what a visitor types stays in their browser and is forgotten when the page is reloaded. It is not for real patients.
+
 ## Sample logins
 
 Everyone in the sample hospital is invented. Sign in with a number below and the OTP **123456**, or choose Password and use **Seva@123**. Both work only when the server runs as the sample hospital, never at a real one.

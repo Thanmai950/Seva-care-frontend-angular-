@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { doer, load } from '../../core/load';
 import { Whereabouts } from '../../core/place';
 import { now, UI, View } from '../../ui';
+import { SampleNote } from '../welcome/sample-note';
 import { BookAmbulance } from './later';
 import { Call108, FirstAid, Near, NEEDS, TripCard, type Need } from './parts';
 
@@ -10,7 +11,7 @@ import { Call108, FirstAid, Near, NEEDS, TripCard, type Need } from './parts';
  * Help in an emergency, for anyone. Calling 108 comes first, because it needs nothing but a phone. Below it, one press asks the nearest
  * connected hospital for an ambulance, and the same page then follows it. Without signing in, /sos shows the numbers and the first aid.
  */
-@Component({ selector: 'sc-sos', imports: [UI, BookAmbulance, Call108, FirstAid, Near, RouterLink, TripCard], template: `<sc-page [heading]="t('sos')" [sub]="t('sosSub')" [back]="!inside" (goBack)="app.go('')"><sc-call-108 />
+@Component({ selector: 'sc-sos', imports: [UI, BookAmbulance, Call108, FirstAid, Near, RouterLink, SampleNote, TripCard], template: `<sc-page [heading]="t('sos')" [sub]="t('sosSub')" [back]="!inside" (goBack)="app.go('')">@if (!inside) {<sc-sample-note />}<sc-call-108 />
   @if (near.data(); as n) {<div class="columns"><div class="stack loose">
     @for (x of soon(); track x.id) {<sc-trip [trip]="x" />}
     @if (!inside) {<div class="card stack"><p class="lead w6">{{ t('signToSend') }}</p><p class="muted">{{ t('shareNote') }}</p><a class="btn main full" routerLink="/signin"><sc-icon name="ambulance" [size]="20" />{{ t('signToSend') }}</a><button sc="line" icon="pin" [busy]="where.busy()" (click)="where.find()">{{ t('myPlace') }}</button>@if (where.failed()) {<p class="small">{{ t('placeOff') }}</p>}</div>}
