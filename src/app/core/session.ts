@@ -146,6 +146,9 @@ export class Session {
     await this.goFirst();
   }
   async startEmpty() { const token = await this.transport.startEmpty!(); await this.reloadInfo(); await this.enter(token); }
+  /** Only at the sample hospital: puts this person's session aside and goes on as someone else. */
+  async swap(token: string, name: string) { this.clear(); await this.enter(token); const h = this.hat(); if (h) this.hideGuide(h.role ?? h.type); this.say(`You are now ${name}`); }
+  async startAgain() { this.clear(); await this.transport.startAgain!(); await this.reloadInfo(); this.say('The sample hospital is as it was at first'); }
   async leave() {
     for (const f of this.beforeLeave) await f().catch(() => {});
     await this.call('auth.logout', {}).catch(() => {});

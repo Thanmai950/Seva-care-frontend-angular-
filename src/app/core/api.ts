@@ -15,6 +15,8 @@ export interface Transport {
   listen(token: string, onChange: () => void): () => void;
   /** Only the preview can start over as an empty hospital. */
   startEmpty?(): Promise<string>;
+  /** Only the preview can go back to how the sample hospital was at first. */
+  startAgain?(): Promise<unknown>;
 }
 export const TRANSPORT = new InjectionToken<Transport>('transport');
 

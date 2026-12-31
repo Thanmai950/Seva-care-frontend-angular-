@@ -19,6 +19,7 @@ export class PreviewTransport implements Transport {
     return structuredClone(await dispatch(this.db, this.services, actions, action, input, token, later)) ?? {};
   }
   listen(_token: string, onChange: () => void) { this.listeners.add(onChange); return () => { this.listeners.delete(onChange); }; }
+  startAgain() { this.db = new MemoryDatabase(); this.services.hospital = 'Rekha Hospital'; return this.ready = this.db.tx(s => seed(s, Date.now())); }
   async startEmpty() {
     this.db = new MemoryDatabase(); this.services.hospital = 'Your hospital';
     const id = newId();

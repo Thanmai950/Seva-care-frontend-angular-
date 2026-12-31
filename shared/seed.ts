@@ -157,6 +157,7 @@ export async function seed(store: Store, now: number) {
   await store.insert('operations', { id: newId(), visit_id: stone.id, patient_id: stone.patient_id, doctor_id: ids.get('drmeera'), theatre: 'Theatre 1', name: 'Kidney stone removal', code: 'stone', start_at: Math.min(Math.ceil((now + 90 * MIN) / (30 * MIN)) * 30 * MIN, Date.parse(dayOf(now) + 'T23:30:00+05:30')), minutes: 75, status: 'planned', checks: ['identity', 'consent'], created_at: now - 20 * MIN });
 
   await lifetimes(store, now, ids.get('reception')!);
+  await busyMonths(store, now, ids, beds, person);
 
   // Work from earlier days was finished at the time.
   for (const t of await store.find('tasks', { status: 'open' })) if (t.created_at < now - 60 * MIN) {
@@ -207,6 +208,49 @@ async function earlier(at: At, now: number, x: { suresh: string; asha: string; d
     for (const id of tablets) await at(D + 10, 'pharmacy', 'order.dispense', { id });
     const { bill, patient } = await at(D - 30, 'billing', 'bill', { visitId: v.id });
     if (bill.due > 0) await at(D - 30, 'billing', 'pay.desk', { visitId: v.id, amount: bill.due, method: 'upi', payer: patient.name });
+  }
+}
+
+/**
+ * Three months of finished visits, so reports and charts look like a hospital at work. These are written straight to the
+ * store: made step by step they would keep a phone waiting at the start. Nothing here is open, so no desk has work from it.
+ */
+async function busyMonths(store: Store, now: number, ids: Map<string, string>, beds: Record<string, string>, person: (key: string, name: string, dob: string, sex: string, phone: string, x?: { days?: number }, login?: boolean) => Promise<string>) {
+  let s = 7; const any = (n: number) => Math.floor((s = s * 48271 % 2147483647) / 2147483647 * n);
+  const names = ['Ananya Shenoy', 'Ramesh Babu', 'Fatima Sheikh', 'Joseph Pinto', 'Savitri Devi', 'Manjunath Hegde', 'Pooja Nayak', 'Irfan Ahmed', 'Kavitha Reddy', 'Deepak Joshi', 'Lalitha Murthy', 'Santosh Kamath', 'Nirmala Pai', 'Abdul Rahman', 'Geetha Krishnan', 'Vinod Kumar', 'Rekha Bhandari', 'Peter Fernandes', 'Usha Rani', 'Mahesh Gowda', 'Sneha Kulkarni', 'Yusuf Ali', 'Padma Iyengar', 'Rohit Shah'], women = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+  const patients: string[] = []; for (const [i, name] of names.entries()) patients.push(await person('b' + i, name, `${1945 + any(60)}-${String(1 + any(12)).padStart(2, '0')}-${String(1 + any(28)).padStart(2, '0')}`, women.includes(i) ? 'female' : 'male', '98460001' + String(10 + i), { days: 120 }, false));
+  const price = new Map((await store.find('tariff')).map(t => [t.id as string, t])), by = ids.get('billing')!, insurers = await store.find('insurers'); let receipt = 0;
+  const charge = (visit_id: string, code: string, qty: number, at: number, amount = price.get(code)!.price) => store.insert('charges', { id: newId(), visit_id, label: price.get(code)!.label, category: price.get(code)!.category, qty, amount: amount * qty, payable: price.get(code)!.payable, by_id: by, created_at: at }).then(() => amount * qty);
+  const pay = (visit_id: string, payer: string, amount: number, at: number) => store.insert('payments', { id: newId(), visit_id, payer, amount, method: ['upi', 'upi', 'upi', 'cash', 'card'][any(5)], status: 'paid', receipt: `R25${String(++receipt).padStart(5, '0')}`, created_at: at, paid_at: at });
+  const see: [key: string, days: number[], fee: number, from: number, reasons: string[]][] = [['drarjun', [0, 1, 2, 3, 4, 5, 6], 600, 8, ['Fever', 'Sugar check', 'Blood pressure check', 'Cough and cold']], ['drmeera', [1, 2, 3, 4, 5, 6], 800, 10, ['Stomach pain', 'Wound check']], ['drfathima', [1, 2, 3, 4, 5, 6], 600, 9, ['Fever', 'Vaccine advice']], ['drvikram', [1, 3, 5], 1000, 16, ['Chest pain', 'Heart check']]];
+  const tests = ['cbc', 'sugar', 'lipid', 'thyroid', 'kft', 'xray', 'ecg', 'hba1c'], medicines = ['para650', 'panto40', 'amlo5', 'metf500'];
+  for (let ago = 92; ago > 0; ago--) {
+    const day = dayOf(now - ago * DAY), start = Date.parse(day + 'T00:00:00+05:30'), week = new Date(start + DAY / 2).getUTCDay();
+    for (const [key, days, fee, from, reasons] of see) if (days.includes(week)) for (let token = 1, n = key === 'drarjun' ? 2 + any(3) : 1 + any(2); token <= n; token++) {
+      const k = any(names.length), at = start + (from * 60 + token * 35) * MIN, v = await store.insert('visits', { id: newId(), patient_id: patients[k], kind: 'opd', status: 'ended', doctor_id: ids.get(key), reason: reasons[any(reasons.length)], date: day, token_no: 100 + token, created_at: at - 3 * 60 * MIN, arrived_at: at - 20 * MIN, started_at: at, locked_at: at + 25 * MIN, ended_at: at + 45 * MIN });
+      let total = await charge(v.id, 'consult', 1, at, fee * 100);
+      if (any(3)) total += await charge(v.id, tests[any(tests.length)], 1, at + 10 * MIN);
+      if (any(2)) total += await charge(v.id, medicines[any(medicines.length)], 10 + any(3) * 10, at + 20 * MIN);
+      await pay(v.id, names[k], total, at + 30 * MIN);
+    }
+    // Someone goes home on two days out of three, after two to five nights.
+    if (ago > 1 && any(3)) {
+      const k = any(names.length), nights = 2 + any(4), out = start + (11 * 60 + any(240)) * MIN, came = out - nights * DAY, [bed, category, rate] = ([['G06', 'general', 1800], ['T05', 'twin', 3500], ['P04', 'private', 6500], ['G08', 'general', 1800]] as const)[any(4)];
+      const insured = any(5) < 3, operation = any(4) === 0, insurer = insurers[any(insurers.length)]!;
+      const policy = insured ? await store.insert('policies', { id: newId(), patient_id: patients[k], insurer: insurer.name, tpa: insurer.tpa, insurer_id: insurer.id, policy_no: `H-${20100 + ago}`, sum_left: 300000_00, room_cap: 5000_00, created_at: came }) : null;
+      const v = await store.insert('visits', { id: newId(), patient_id: patients[k], kind: 'ipd', status: 'ended', doctor_id: ids.get(operation ? 'drmeera' : ['drarjun', 'drvikram', 'drfathima'][any(3)]!), bed_id: beds[bed], policy_id: policy?.id ?? null, reason: operation ? 'Planned operation' : ['Dengue fever', 'Pneumonia', 'Chest pain, observation', 'Dehydration'][any(4)], date: dayOf(came), created_at: came, arrived_at: came, started_at: came, locked_at: out - 90 * MIN, ended_at: out });
+      await store.insert('stays', { id: newId(), visit_id: v.id, bed_id: beds[bed], category, rate: rate * 100, from_at: came, to_at: out });
+      let total = rate * 100 * nights;
+      for (const [code, qty] of [['nursing_day', nights], ['visit_day', nights], ['cbc', 2], ['ceft1g', nights * 2], ...(operation ? [['stone', 1], ['ot_hour', 1]] as const : [])] as const) total += await charge(v.id, code, qty, came + 5 * 60 * MIN);
+      const covered = insured ? Math.round(total * .8 / 100) * 100 : 0;
+      if (policy) await store.insert('claims', { id: newId(), visit_id: v.id, policy_id: policy.id, stage: 'settled', asked: covered, pre_ok: covered, final_asked: covered, final_ok: covered, log: [{ at: Math.min(out + 9 * DAY, now - 60 * MIN), event: 'settled' }], created_at: came });
+      await pay(v.id, names[k], total - covered, out - 60 * MIN);
+    }
+  }
+  for (let back = 0; back <= 3; back++) for (const [d, category, payee, rupees] of [[28, 'salaries', 'Salaries of the month', 520000], [12, 'medicines', 'Sri Balaji Pharma Distributors', 64000], [18, 'supplies', 'MedLine Supplies', 38000], [9, 'power_water', 'City electricity board', 41000], [22, 'food', 'Annapurna Caterers', 18000], [15, 'repairs', 'Lift and generator service', 7500]] as const) {
+    const [y, m] = dayOf(now).split('-').map(Number) as [number, number, number], at = Date.UTC(y, m - 1 - back, d, 6);
+    if (at > now || (!back && category === 'salaries')) continue;
+    await store.insert('expenses', { id: newId(), day: dayOf(at), category, payee, amount: rupees * 100, status: 'recorded', by_id: ids.get('admin'), created_at: at });
   }
 }
 
