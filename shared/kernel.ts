@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { Row, Table } from './schema';
 import type { Database, Store } from './store';
 
-export type Role = 'chairman' | 'board' | 'admin' | 'doctor' | 'nurse' | 'reception' | 'billing' | 'insurance' | 'pharmacy' | 'lab' | 'imaging' | 'support';
-export const ROLES: Role[] = ['chairman', 'board', 'admin', 'doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging', 'support'];
+export type Role = 'chairman' | 'board' | 'admin' | 'doctor' | 'nurse' | 'reception' | 'billing' | 'insurance' | 'pharmacy' | 'lab' | 'imaging' | 'driver' | 'support';
+export const ROLES: Role[] = ['chairman', 'board', 'admin', 'doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging', 'driver', 'support'];
 
 /** Things that differ between the server, the tests and the browser preview. */
 export interface Services {
@@ -19,8 +19,15 @@ export interface Services {
   push?: PushConfig | null;
   /** Other hospitals a patient can bring their record from, with a code that they get there. */
   others?: Others | null;
+  /** Kept by every connected hospital. It lets them send each other emergency requests. */
+  linkKey?: string | null;
 }
-export interface Others { list: { id: string; name: string }[]; open(id: string, code: string, by: string): Promise<unknown> }
+export interface Others {
+  list: { id: string; name: string }[]; open(id: string, code: string, by: string): Promise<unknown>;
+  /** Emergencies: who has an ambulance free, and a request sent there. Missing when the hospitals share no key. */
+  near?(): Promise<OtherNow[]>; send?(id: string, ask: Record<string, unknown>, now: number): Promise<{ ref: string }>; follow?(id: string, ref: string, now: number): Promise<Record<string, any>>; cancel?(id: string, ref: string): Promise<unknown>;
+}
+export interface OtherNow { id: string; name: string; phone?: string | null; address?: string | null; lat?: number | null; lng?: number | null; free?: number; icu?: number; quiet?: boolean }
 export interface PushConfig { apiKey: string; projectId: string; messagingSenderId: string; webAppId: string | null; androidAppId: string | null; vapidKey: string | null }
 export interface Ctx { db: Store; now: number; user: Row | null; token: string | null; services: Services }
 
@@ -88,11 +95,11 @@ export const isStaff = (ctx: Ctx) => !!ctx.user?.role;
 export type Actions = Record<string, Action>;
 
 /** The parts of the app a hospital can switch on or off, so a clinic is not shown wards it does not have. */
-export const PARTS = ['wards', 'insurance', 'pharmacy', 'lab', 'theatre', 'blood'] as const;
+export const PARTS = ['wards', 'insurance', 'pharmacy', 'lab', 'theatre', 'blood', 'ambulance'] as const;
 export type Part = typeof PARTS[number];
 export async function hospitalOf(ctx: Ctx): Promise<Row> {
   const [s] = await ctx.db.find('settings');
-  return s ?? { id: null, name: ctx.services.hospital, kind: 'hospital', phone: null, address: null, parts: [...PARTS], departments: [], theatres: [], approve_above: null, done_at: null };
+  return s ?? { id: null, name: ctx.services.hospital, kind: 'hospital', phone: null, address: null, parts: [...PARTS], departments: [], theatres: [], approve_above: null, done_at: null, lat: null, lng: null, amb_km: 10 };
 }
 export const uses = async (ctx: Ctx, part: Part) => ((await hospitalOf(ctx)).parts as string[]).includes(part);
 export const needs = async (ctx: Ctx, part: Part) => { if (!await uses(ctx, part)) fail('This part is switched off for your hospital. An administrator can switch it on in Setup', 'part_off'); };

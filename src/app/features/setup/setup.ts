@@ -5,14 +5,16 @@ import { UI, View } from '../../ui';
 import { Insurers } from '../insurance/insurers';
 import { Prices } from '../manage/prices';
 import { Staff } from '../manage/staff';
+import { Fleet } from './fleet';
 import { Details } from './details';
 import { Wards } from './wards';
 
 interface Stop { key: string; name: string; note: string; done: boolean }
 
 /** Setting up is a line to follow, like every other journey here. Each stop fills in once it has what it needs. */
-@Component({ selector: 'sc-setup', imports: [UI, Details, Insurers, Prices, Staff, Wards], template: `@if (got.data(); as d) {@switch (id()) {
+@Component({ selector: 'sc-setup', imports: [UI, Details, Fleet, Insurers, Prices, Staff, Wards], template: `@if (got.data(); as d) {@switch (id()) {
   @case ('details') {<sc-details [d]="d" (goBack)="app.go('setup')" />} @case ('beds') {<sc-wards [d]="d" (goBack)="app.go('setup')" />} @case ('prices') {<sc-prices (goBack)="app.go('setup')" />} @case ('medicines') {<sc-prices [medicines]="true" (goBack)="app.go('setup')" />} @case ('staff') {<sc-staff [back]="true" (goBack)="app.go('setup')" />} @case ('insurers') {<sc-insurers [back]="true" (goBack)="app.go('setup')" />}
+  @case ('ambulances') {<sc-fleet (goBack)="app.go('setup')" />}
   @default {<sc-page [heading]="d.ready ? 'Setup' : 'Set up your hospital'" kick="Administrator" [sub]="stops().length + ' parts, ' + filled() + ' filled in'">@if (!d.ready) {<p class="muted">Follow the line. You can stop at any point and come back, and change everything later.</p>}
     <ol>@for (x of stops(); track x.key; let i = $index) {<li [class.done]="x.done" [class.next]="x.key === next()"><button type="button" (click)="app.go('setup/' + x.key)"><span class="stop" aria-hidden="true">@if (x.done) {<sc-icon name="check" [size]="18" />}</span><span class="grow"><b class="lead w6">{{ x.name }}</b><span class="block muted">{{ x.note }}</span></span><sc-icon name="right" [size]="18" /></button></li>}
       <li class="door"><div><sc-tile icon="home" /><div class="stack tight grow"><b class="lead w6">{{ d.ready ? 'Your hospital is open' : 'Open the doors' }}</b>@if (d.ready) {<p class="muted">Patients can book on the website and the app.</p>} @else {<button [sc]="next() && next() !== 'insurers' ? 'plain' : 'line'" [busy]="do.busy()" (click)="finish()">Open for patients</button>}</div></div></li></ol>
@@ -30,6 +32,7 @@ export class Setup extends View {
       stop('prices', 'Services and prices', n.services ? plural(n.services, 'service') : 'Paste your price list from a spreadsheet', n.services > 0),
       stop('medicines', 'Medicines', n.medicines ? plural(n.medicines, 'medicine') : 'The list doctors choose from', n.medicines > 0),
       stop('staff', 'Staff', n.doctors ? `${plural(n.doctors, 'doctor')}, ${n.staff} people in all` : 'Add at least one doctor. Everyone signs in with their own number', n.doctors > 0),
+      ...(on('ambulance') ? [stop('ambulances', 'Ambulances', n.ambulances ? `${plural(n.ambulances, 'ambulance')}. Prices and place` : 'Your ambulances, what a trip costs and where you are', n.ambulances > 0)] : []),
       ...(on('insurance') ? [stop('insurers', 'Insurers', d.insurers ? plural(d.insurers, 'company', 'companies') : 'Companies you take cashless patients from', d.insurers > 0)] : []),
     ];
   });

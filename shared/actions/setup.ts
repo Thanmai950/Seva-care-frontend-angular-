@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { action, audit, fail, hospitalOf, must, newId, PARTS, ROLES, zId, zMoney, zPhone, zText } from '../kernel';
+import { FARES } from './ambulance';
 import type { Row } from '../schema';
 
 export const ROOM_KINDS = ['general', 'twin', 'private', 'deluxe', 'icu', 'nicu', 'maternity', 'emergency', 'daycare'] as const;
@@ -17,7 +18,7 @@ export const setup = {
     return {
       name: h.name as string, kind: h.kind as string, phone: h.phone as string | null, address: h.address as string | null, parts: h.parts as string[], departments: h.departments as string[], theatres: h.theatres as string[], approveAbove: h.approve_above as number | null, saved: !!h.id, ready: !!h.done_at,
       consultFee: (tariff.find(t => t.id === 'consult')?.price ?? null) as number | null, wards: [...wards.values()], insurers: (await ctx.db.find('insurers', { active: true })).length,
-      counts: { beds: beds.length, services: tariff.filter(t => !['medicine', 'blood'].includes(t.category) && t.id !== 'consult').length, medicines: tariff.filter(t => t.category === 'medicine').length, doctors: staff.filter(s => s.role === 'doctor').length, staff: staff.length },
+      counts: { beds: beds.length, services: tariff.filter(t => !['medicine', 'blood', 'ambulance'].includes(t.category) && t.id !== 'consult').length, medicines: tariff.filter(t => t.category === 'medicine').length, ambulances: (await ctx.db.find('vehicles', { active: true })).length, doctors: staff.filter(s => s.role === 'doctor').length, staff: staff.length },
       jobs: ROLES.filter(r => staff.some(s => s.role === r)) as string[],
     };
   }),
@@ -33,6 +34,7 @@ export const setup = {
     const fee = await ctx.db.get('tariff', 'consult');
     fee ? await ctx.db.update('tariff', 'consult', { price: i.consultFee }) : await ctx.db.insert('tariff', { id: 'consult', label: 'Doctor consultation', category: 'doctor', price: i.consultFee });
     if (row.parts.includes('blood')) for (const [part, label] of [['red', 'Blood, red cells, one bag'], ['whole', 'Whole blood, one bag'], ['plasma', 'Plasma, one bag'], ['platelets', 'Platelets, one bag']]) if (!await ctx.db.get('tariff', 'blood_' + part)) await ctx.db.insert('tariff', { id: 'blood_' + part, label, category: 'blood', price: 0 });
+    if (row.parts.includes('ambulance')) for (const [id, label] of FARES) if (!await ctx.db.get('tariff', id)) await ctx.db.insert('tariff', { id, label, category: 'ambulance', price: 0 });
     await audit(ctx, 'setup_saved', null, i.name);
     return {};
   }),

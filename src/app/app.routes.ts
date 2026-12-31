@@ -16,6 +16,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [start], loadComponent: welcome },
   { path: 'signin', canActivate: [start], loadComponent: welcome },
   { path: 'about', canActivate: [start], loadComponent: welcome },
+  { path: 'sos', loadComponent: () => import('./features/emergency/emergency').then(m => m.Sos), canActivate: [() => !inject(Session).me() || inject(Router).parseUrl(mayOpen(inject(Session).hat(), inject(Session).info(), 'emergency') ? '/emergency' : '/')] },
   { path: 'record', loadComponent: () => import('./features/life/open-record').then(m => m.OpenRecord) },
   {
     path: '', canActivate: [signedIn], canActivateChild: [allowed], loadComponent: () => import('./features/shell/shell').then(m => m.Shell),
@@ -24,6 +25,7 @@ export const routes: Routes = [
       // Patients and their attenders
       { path: 'home', loadComponent: () => import('./features/patient/home').then(m => m.Home) },
       { path: 'book', loadComponent: () => import('./features/patient/book-page').then(m => m.BookPage) },
+      { path: 'emergency', loadComponent: () => import('./features/emergency/emergency').then(m => m.Sos) },
       { path: 'profile', loadComponent: () => import('./features/patient/profile').then(m => m.Profile) },
       { path: 'bill', loadComponent: () => import('./features/billing/my-bill').then(m => m.MyBill) },
       { path: 'care', loadComponent: () => import('./features/patient/care').then(m => m.Care) },
@@ -33,6 +35,8 @@ export const routes: Routes = [
       // Care
       { matcher: withId('patients'), loadComponent: () => import('./features/clinical/patients').then(m => m.Patients) },
       { path: 'tasks', loadComponent: () => import('./features/clinical/tasks').then(m => m.Tasks) },
+      { path: 'ambulance', loadComponent: () => import('./features/ambulance/board').then(m => m.Ambulance) },
+      { path: 'trips', loadComponent: () => import('./features/ambulance/trips').then(m => m.Trips) },
       { path: 'theatre', loadComponent: () => import('./features/theatre/theatre').then(m => m.Theatre) },
       { path: 'beds', loadComponent: () => import('./features/desk/beds').then(m => m.Beds) },
       { path: 'orders', loadComponent: () => import('./features/orders/orders').then(m => m.Orders) },

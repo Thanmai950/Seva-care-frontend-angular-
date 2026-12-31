@@ -1,0 +1,29 @@
+import { Component, effect, inject, output, signal, untracked } from '@angular/core';
+import type { Out } from '../../core/api';
+import { toPaise } from '../../core/format';
+import { doer, load } from '../../core/load';
+import { Whereabouts } from '../../core/place';
+import { UI, View } from '../../ui';
+import { KIND } from '../ambulance/words';
+
+type Vehicle = Out<'fleet.get'>['vehicles'][number];
+/** The hospital's own ambulances, what a trip costs, and where the hospital is, so that the nearest one can be found. */
+@Component({ selector: 'sc-fleet', imports: [UI], template: `<sc-page heading="Ambulances" kick="Setup" [back]="true" (goBack)="goBack.emit()"><button sc aside icon="plus" (click)="start(null)">Add an ambulance</button>
+  @if (got.data(); as d) {<div class="columns"><sc-section heading="Your ambulances"><div class="list">@for (v of d.vehicles; track v.id) {<button type="button" (click)="start(v)"><sc-tile icon="ambulance" /><span class="grow"><span class="w6 num block">{{ v.number }}</span><span class="small muted">{{ kinds[v.kind] }}</span></span>@if (v.busy) {<sc-tag tone="warn">On a trip</sc-tag>}<sc-icon name="right" [size]="18" /></button>} @empty {<sc-empty icon="ambulance">Add the ambulances you own or hire</sc-empty>}</div>@if (!d.drivers) {<sc-notice tone="warn">Add at least one ambulance driver under Staff</sc-notice>}</sc-section>
+    <div class="stack loose"><sc-section heading="What a trip costs"><div class="grid" style="--min: 180px"><sc-field label="Patient transport" prefix="₹" keys="decimal" [(value)]="transport" /><sc-field label="With oxygen and first aid" prefix="₹" keys="decimal" [(value)]="basic" /><sc-field label="With intensive care" prefix="₹" keys="decimal" [(value)]="icu" /><sc-field label="Km included" keys="numeric" [(value)]="free" /><sc-field label="Each further km" prefix="₹" keys="decimal" [(value)]="km" /></div></sc-section>
+      <sc-section heading="Where the hospital is"><p class="muted">Needed to find the nearest hospital and to work out the minutes. Press the button while you are at the hospital, or copy the two numbers from a map.</p><button sc="line" icon="pin" [busy]="where.busy()" (click)="here()">Use this place</button>@if (where.failed()) {<sc-notice tone="warn" icon="pin">We could not read the location. Copy the two numbers from a map</sc-notice>}<div class="grid" style="--min: 180px"><sc-field label="Latitude" [(value)]="lat" /><sc-field label="Longitude" [(value)]="lng" /></div></sc-section>
+      @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}<button sc [busy]="do.busy()" [off]="!ok()" (click)="save()">Save prices and place</button></div></div>
+  } @else {<sc-loading [error]="got.error()" />}</sc-page>
+  @if (item(); as x) {<sc-sheet [heading]="x.id ? 'Change ' + x.number : 'Add an ambulance'" (closed)="item.set(null)"><sc-field label="Number on the plate" [upper]="true" [max]="14" [(value)]="number" hint="For example KA 05 AB 1108" /><sc-pick label="What is inside?" [(value)]="kind" [options]="options" />@if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}<button sc [full]="true" [off]="number().trim().length < 6" [busy]="do.busy() === 'vehicle.save'" (click)="keep()">Save</button>@if (x.id) {<sc-sure kind="quiet" label="Take it off the list" sure="Press again to take it off" [busy]="do.busy() === 'vehicle.remove'" (done)="remove(x.id)" />}</sc-sheet>}`, styles: `.block { display: block; }` })
+export class Fleet extends View {
+  readonly goBack = output<void>(); protected readonly got = load('fleet.get'); protected readonly do = doer(); protected readonly where = inject(Whereabouts); protected readonly kinds = KIND; protected readonly options = Object.entries(KIND) as [string, string][];
+  protected readonly item = signal<Partial<Vehicle> | null>(null); protected readonly number = signal(''); protected readonly kind = signal<any>('basic');
+  protected readonly transport = signal(''); protected readonly basic = signal(''); protected readonly icu = signal(''); protected readonly km = signal(''); protected readonly free = signal(''); protected readonly lat = signal(''); protected readonly lng = signal(''); private filled = false;
+  constructor() { super(); effect(() => { const d = this.got.data(); if (!d || this.filled) return; this.filled = true; untracked(() => { const rs = (n: number) => String(n / 100); this.transport.set(rs(d.fares.transport)); this.basic.set(rs(d.fares.basic)); this.icu.set(rs(d.fares.icu)); this.km.set(rs(d.fares.km)); this.free.set(String(d.fares.freeKm)); this.lat.set(d.lat == null ? '' : String(d.lat)); this.lng.set(d.lng == null ? '' : String(d.lng)); }); }); }
+  protected start(v: Vehicle | null) { this.do.error.set(null); this.number.set(v?.number ?? ''); this.kind.set(v?.kind ?? 'basic'); this.item.set(v ?? {}); }
+  protected ok() { const n = (x: string) => toPaise(x) >= 0; return n(this.transport()) && n(this.basic()) && n(this.icu()) && n(this.km()) && !!this.free() && !this.lat().trim() === !this.lng().trim() && !isNaN(Number(this.lat())) && !isNaN(Number(this.lng())); }
+  protected async here() { const p = await this.where.find(); if (p) { this.lat.set(p.lat.toFixed(5)); this.lng.set(p.lng.toFixed(5)); } }
+  protected async keep() { if (await this.do.run('vehicle.save', { id: this.item()!.id, number: this.number(), kind: this.kind() }, 'Saved')) this.item.set(null); }
+  protected async remove(id: string) { if (await this.do.run('vehicle.remove', { id }, 'Taken off the list')) this.item.set(null); }
+  protected async save() { const at = (x: string) => x.trim() ? Number(x) : null; if (await this.do.run('fleet.save', { transport: toPaise(this.transport()), basic: toPaise(this.basic()), icu: toPaise(this.icu()), km: toPaise(this.km()), freeKm: Number(this.free()), lat: at(this.lat()), lng: at(this.lng()) }, 'Saved')) this.goBack.emit(); }
+}

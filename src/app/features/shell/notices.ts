@@ -25,7 +25,7 @@ export class Notices extends View {
   protected readonly kinds: ['all' | 'home' | 'care' | 'bill', Word][] = [['all', 'everyone'], ['home', 'n_visits'], ['care', 'myReports'], ['bill', 'bill']]; protected readonly kind = signal<'all' | 'home' | 'care' | 'bill'>('all');
   protected readonly family = computed(() => { const h = this.app.hat(); return !!h && h.type !== 'staff'; });
   private about(n: Notice) { const p = n.path.replace(/^\//, ''); return /^(care|life)/.test(p) ? 'care' : /^(bill|claim)/.test(p) ? 'bill' : 'home'; }
-  protected iconOf(n: Notice): IconName { const p = n.path.replace(/^\//, ''); return /^(care|life|results|orders|samples)/.test(p) ? 'file' : /^(bill|salar|spend)/.test(p) ? 'bill' : /^claim/.test(p) ? 'shield' : /^(tasks|help)/.test(p) ? 'tasks' : /^home/.test(p) ? 'calendar' : 'bell'; }
+  protected iconOf(n: Notice): IconName { const p = n.path.replace(/^\//, ''); return /^(care|life|results|orders|samples)/.test(p) ? 'file' : /^(bill|salar|spend)/.test(p) ? 'bill' : /^claim/.test(p) ? 'shield' : /^(tasks|help)/.test(p) ? 'tasks' : /^home/.test(p) ? 'calendar' : /^(emergency|ambulance|trips)/.test(p) ? 'ambulance' : 'bell'; }
   protected readonly groups = computed(() => { const l = (this.got.data()?.list ?? []).filter(n => this.kind() === 'all' || !this.family() || this.about(n) === this.kind()), day = (n: Notice) => isoDay(n.at) === this.today(); return [{ name: this.t('dayToday'), list: l.filter(day) }, { name: this.t('earlier'), list: l.filter(n => !day(n)) }].filter(g => g.list.length); });
   protected async enable() { this.busy = true; await this.push.enable(); this.busy = false; }
   protected async follow(n: Notice) {

@@ -19,7 +19,7 @@ export class Shell extends View {
   protected readonly product = PRODUCT;
   protected readonly open = signal<null | 'menu' | 'more' | 'guide' | 'notices'>(null);
   protected readonly tabs = computed(() => tabsFor(this.app.hat(), this.app.info(), this.t));
-  protected readonly groups = computed(() => this.tabs().length > 7 ? GROUPS.map(name => ({ name, tabs: this.tabs().filter(x => x.group === name) })).filter(g => g.tabs.length) : [{ name: '', tabs: this.tabs() }]);
+  protected readonly groups = computed(() => this.tabs().length > 8 ? GROUPS.map(name => ({ name, tabs: this.tabs().filter(x => x.group === name) })).filter(g => g.tabs.length) : [{ name: '', tabs: this.tabs() }]);
   protected readonly bar = computed(() => barOf(this.tabs(), this.app.hat(), this.t));
   protected readonly family = computed(() => { const h = this.app.hat(); return !!h && h.type !== 'staff'; });
   protected readonly rest = computed(() => this.family() ? [] : this.tabs().slice(this.bar().length));

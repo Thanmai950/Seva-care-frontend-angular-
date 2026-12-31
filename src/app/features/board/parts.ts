@@ -3,7 +3,7 @@ import type { IconName } from '../../ui';
 import { Stat } from '../../ui/basics';
 import { rupees } from '../../core/format';
 
-export const NAMES: Record<string, string> = { room: 'Rooms', doctor: 'Doctors', nursing: 'Nursing', procedure: 'Operations and procedures', lab: 'Lab tests', scan: 'Scans', medicine: 'Medicines', supplies: 'Supplies', blood: 'Blood', discount: 'Discounts given', cash: 'Cash', upi: 'UPI', card: 'Card', cheque: 'Cheque', netbanking: 'Net banking', salaries: 'Salaries', medicines: 'Medicines', equipment: 'Equipment', rent: 'Rent', power_water: 'Power and water', repairs: 'Repairs', food: 'Food', other: 'Other' };
+export const NAMES: Record<string, string> = { room: 'Rooms', doctor: 'Doctors', nursing: 'Nursing', procedure: 'Operations and procedures', lab: 'Lab tests', scan: 'Scans', medicine: 'Medicines', supplies: 'Supplies', blood: 'Blood', ambulance: 'Ambulance', discount: 'Discounts given', cash: 'Cash', upi: 'UPI', card: 'Card', cheque: 'Cheque', netbanking: 'Net banking', salaries: 'Salaries', medicines: 'Medicines', equipment: 'Equipment', rent: 'Rent', power_water: 'Power and water', repairs: 'Repairs', food: 'Food', other: 'Other' };
 /** Large amounts the way people here say them: lakhs and crores. */
 export const short = (p: number): string => { if (p < 0) return '−' + short(-p); const r = Math.round(p / 100); return r >= 1e7 ? `₹${(r / 1e7).toFixed(1)} Cr` : r >= 1e5 ? `₹${(r / 1e5).toFixed(1)} L` : r >= 1e3 ? `₹${(r / 1e3).toFixed(r >= 1e4 ? 0 : 1)}k` : `₹${r}`; };
 

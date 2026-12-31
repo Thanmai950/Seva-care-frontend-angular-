@@ -17,6 +17,6 @@ export class Welcome extends View {
   protected readonly product = PRODUCT; protected readonly langs = LANGS;
   protected readonly gains: [IconName, string, string][] = [['clock', 'Live token', 'See how many people are ahead'], ['file', 'Reports on your phone', 'Blood tests, X-rays and scans'], ['calendar', 'Book a doctor', 'See the free days at any hour']]; protected readonly hours = hoursLine;
   protected readonly doors: [string, IconName, string, string, 'OTP' | 'Password'][] = [['patient', 'user', 'Patient & Family', 'Home, Book, Records, Bill, Help', 'OTP'], ['care', 'doctor', 'Doctor, Nurse & Ward', 'Patients, Chart, Tasks, Rota', 'Password'], ['desk', 'staff', 'Desk, Billing, Lab & Admin', 'Operations, Claims, Board & Setup', 'Password']];
-  protected readonly parts: [string, string][] = [['wards', 'Beds'], ['theatre', 'Theatre'], ['blood', 'Blood'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['insurance', 'Insurance']];
+  protected readonly parts: [string, string][] = [['wards', 'Beds'], ['theatre', 'Theatre'], ['blood', 'Blood'], ['pharmacy', 'Pharmacy'], ['lab', 'Lab'], ['insurance', 'Insurance'], ['ambulance', 'Ambulance']];
   protected enter(as?: string, way?: string) { this.router.navigate(['/signin'], { queryParams: { as, way: way === 'Password' ? 'password' : undefined } }); }
 }

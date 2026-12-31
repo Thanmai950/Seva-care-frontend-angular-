@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { roomDays } from '../bill';
-import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, must, newId, visitFor, zId, zMoney, zText, type Ctx, type Role } from '../kernel';
+import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, must, newId, uses, visitFor, zId, zMoney, zText, type Ctx, type Role } from '../kernel';
 import { advance, billFor } from '../journey';
 import type { Row } from '../schema';
 import { decideSalaries } from './pay';
@@ -29,9 +29,12 @@ async function figures(ctx: Ctx, from: number, to: number) {
   const spent = (await db.find('expenses', { status: 'recorded' }, { since: ['day', dayOf(from)] })).filter(e => e.day <= dayOf(to - 1));
   const visits = (await db.find('visits', {}, { since: ['arrived_at', from] })).filter(v => inside(v.arrived_at)), left = (await db.find('visits', { kind: 'ipd', status: 'ended' }, { since: ['ended_at', from] })).filter(v => inside(v.ended_at));
   const settled = (await db.find('claims', { stage: 'settled' }, { since: ['created_at', from - 120 * DAY] })).filter(x => inside(x.log.findLast((l: Row) => l.event === 'settled')?.at));
+  // Fares that are on a hospital bill are already counted with it.
+  const trips = (await db.find('trips', { status: 'done', away_id: null }, { since: ['done_at', from] })).filter(t => inside(t.done_at)), fares = trips.filter(t => !t.visit_id && t.fare), fees = (await db.find('trips', { status: 'done' }, { since: ['paid_at', from] })).filter(t => inside(t.paid_at)), quick = trips.filter(t => t.urgent && t.there_at);
   return {
-    totals: { billed: sum(charges, x => x.amount) + sum(room, d => d.stay.rate), fromPatients: sum(paid, p => p.amount), fromInsurers: sum(settled, x => x.final_ok), spent: sum(spent, e => e.amount), outpatients: visits.filter(v => v.kind === 'opd').length, admitted: visits.filter(v => v.kind === 'ipd').length, wentHome: left.length, stayDays: left.length ? Math.round(10 * sum(left, v => v.ended_at - v.arrived_at) / DAY / left.length) / 10 : null },
-    billedBy: byKey([...charges.map(x => ({ key: x.category, amount: x.amount })), { key: 'room', amount: sum(room, d => d.stay.rate) }]), paidBy: byKey(paid.map(p => ({ key: p.method, amount: p.amount }))), spentBy: byKey(spent.map(e => ({ key: e.category, amount: e.amount }))), visits,
+    ambulance: { trips: trips.length, urgent: trips.filter(t => t.urgent).length, minutes: quick.length ? Math.round(sum(quick, t => t.there_at - t.created_at) / 60_000 / quick.length) : null },
+    totals: { billed: sum(fares, t => t.fare) + sum(charges, x => x.amount) + sum(room, d => d.stay.rate), fromPatients: sum(paid, p => p.amount) + sum(fees, t => t.fare), fromInsurers: sum(settled, x => x.final_ok), spent: sum(spent, e => e.amount), outpatients: visits.filter(v => v.kind === 'opd').length, admitted: visits.filter(v => v.kind === 'ipd').length, wentHome: left.length, stayDays: left.length ? Math.round(10 * sum(left, v => v.ended_at - v.arrived_at) / DAY / left.length) / 10 : null },
+    billedBy: byKey([...fares.map(t => ({ key: 'ambulance', amount: t.fare })), ...charges.map(x => ({ key: x.category, amount: x.amount })), { key: 'room', amount: sum(room, d => d.stay.rate) }]), paidBy: byKey([...paid.map(p => ({ key: p.method, amount: p.amount })), ...fees.map(t => ({ key: t.method, amount: t.fare }))]), spentBy: byKey(spent.map(e => ({ key: e.category, amount: e.amount }))), visits,
   };
 }
 
@@ -53,7 +56,7 @@ export const lead = {
     const row = (x: Row) => { const n = names.get(x.policy_id) ?? 'Other', r = insurers.get(n) ?? { name: n, claims: 0, rejected: 0, owed: 0 }; insurers.set(n, r); return r; };
     for (const x of claims) { const r = row(x); r.claims++; if (x.stage === 'rejected') r.rejected++; } for (const x of owed) row(x).owed += x.final_ok;
     return {
-      from, to, totals: now.totals, before, billedBy: now.billedBy, paidBy: now.paidBy, spentBy: now.spentBy, insurers: [...insurers.values()].sort((a, b) => b.owed - a.owed || b.claims - a.claims),
+      from, to, ambulance: await uses(ctx, 'ambulance') ? now.ambulance : null, totals: now.totals, before, billedBy: now.billedBy, paidBy: now.paidBy, spentBy: now.spentBy, insurers: [...insurers.values()].sort((a, b) => b.owed - a.owed || b.claims - a.claims),
       doctors: doctors.map(d => ({ id: d.id as string, name: d.name as string, dept: d.dept as string | null, opd: now.visits.filter(v => v.doctor_id === d.id && v.kind === 'opd').length, ipd: now.visits.filter(v => v.doctor_id === d.id && v.kind === 'ipd').length })).filter(d => d.opd || d.ipd).sort((a, b) => b.opd + b.ipd - a.opd - a.ipd),
     };
   }),

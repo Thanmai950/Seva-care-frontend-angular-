@@ -46,7 +46,7 @@ export class Face { readonly name = input.required<string>(); readonly size = in
 /** An icon in a circle. */
 @Component({ selector: 'sc-tile', imports: [Icon], host: { class: 'tile', 'aria-hidden': 'true', '[class.lit]': 'lit()', '[class.red]': 'red()' }, template: `<sc-icon [name]="icon()" [size]="21" />` })
 export class Tile { readonly icon = input.required<IconName>(); readonly lit = input(false); readonly red = input(false); }
-const DEPT: Record<string, IconName> = { doctor: 'doctor', nurse: 'care', lab: 'lab', imaging: 'scan', pharmacy: 'pill', billing: 'bill', insurance: 'shield', insurer: 'shield', support: 'help', family: 'family', reception: 'staff', admin: 'setup', chairman: 'chart', board: 'vote' };
+const DEPT: Record<string, IconName> = { doctor: 'doctor', nurse: 'care', lab: 'lab', imaging: 'scan', pharmacy: 'pill', billing: 'bill', insurance: 'shield', insurer: 'shield', support: 'help', driver: 'ambulance', family: 'family', reception: 'staff', admin: 'setup', chairman: 'chart', board: 'vote' };
 
 /** The hospital cross on an emerald square. */
 @Component({ selector: 'sc-mark', host: { '[style.width.px]': 'size()', '[style.height.px]': 'size()' }, template: `<svg [attr.width]="size() * .56" [attr.height]="size() * .56" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="#fff" stroke-width="2" fill="none" /><path d="M12 8v8M8 12h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round" /></svg>`, styles: `:host { display: inline-grid; place-items: center; border-radius: 28%; background: var(--brand); flex: none; }` })

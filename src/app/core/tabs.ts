@@ -9,8 +9,8 @@ export const GROUPS: Group[] = ['Hospital', 'Money', 'People', 'You'];
 
 /** Words that patients and ward support see are translated. The desks are in English. */
 const TABS = {
-  home: ['t:home', 'home', 'You'], book: ['t:bookVisit', 'calendar', 'You'], profile: ['t:profile', 'user', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:records', 'file', 'You'], help: ['t:help', 'question', 'You'], family: ['t:family', 'family', 'You'],
-  tasks: ['t:tasks', 'tasks', 'Hospital'], work: ['t:myWork', 'work', 'You'], patients: ['Patients', 'family', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
+  home: ['t:home', 'home', 'You'], book: ['t:bookVisit', 'calendar', 'You'], emergency: ['t:sos', 'ambulance', 'You'], profile: ['t:profile', 'user', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:records', 'file', 'You'], help: ['t:help', 'question', 'You'], family: ['t:family', 'family', 'You'],
+  tasks: ['t:tasks', 'tasks', 'Hospital'], ambulance: ['Ambulance', 'ambulance', 'Hospital'], trips: ['t:trips', 'ambulance', 'Hospital'], work: ['t:myWork', 'work', 'You'], patients: ['Patients', 'family', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
   desk: ['Front desk', 'staff', 'Hospital'], bookings: ['Bookings', 'calendar', 'Hospital'], bills: ['Bills', 'bill', 'Money'], claims: ['Claims', 'shield', 'Money'], insurers: ['Insurers', 'staff', 'Money'],
   results: ['Reports', 'file', 'Hospital'], samples: ['Samples', 'lab', 'Hospital'], ranges: ['Test ranges', 'setup', 'Hospital'], orders: ['Medicines', 'pill', 'Hospital'], stock: ['Stock', 'box', 'Hospital'], blood: ['Blood bank', 'blood', 'Hospital'], today: ['Today', 'home', 'Hospital'], reports: ['Reports', 'chart', 'Hospital'], votes: ['Votes', 'vote', 'Hospital'],
   approvals: ['Approvals', 'check', 'Money'], salaries: ['Salaries', 'wallet', 'Money'], spending: ['Spending', 'price', 'Money'], staff: ['Staff', 'staff', 'People'], rota: ['Rota', 'clock', 'People'], activity: ['Activity', 'log', 'People'], setup: ['Setup', 'setup', 'Hospital'],
@@ -18,17 +18,17 @@ const TABS = {
 type Key = keyof typeof TABS;
 
 const ROLE: Record<string, Key[]> = {
-  doctor: ['patients', 'results', 'theatre', 'tasks', 'work'], nurse: ['patients', 'samples', 'tasks', 'beds', 'theatre', 'rota', 'work'], support: ['tasks', 'beds', 'work'],
-  reception: ['desk', 'bookings', 'beds', 'bills', 'tasks', 'work'], billing: ['bills', 'tasks', 'work'], insurance: ['claims', 'insurers', 'tasks', 'work'],
+  doctor: ['patients', 'results', 'theatre', 'tasks', 'ambulance', 'work'], nurse: ['patients', 'samples', 'tasks', 'beds', 'ambulance', 'theatre', 'rota', 'work'], support: ['tasks', 'beds', 'work'], driver: ['trips', 'work'],
+  reception: ['desk', 'ambulance', 'bookings', 'beds', 'bills', 'tasks', 'work'], billing: ['bills', 'tasks', 'work'], insurance: ['claims', 'insurers', 'tasks', 'work'],
   pharmacy: ['orders', 'stock', 'tasks', 'work'], lab: ['orders', 'blood', 'ranges', 'tasks', 'work'], imaging: ['orders', 'tasks', 'work'], board: ['today', 'reports', 'votes'],
   chairman: ['today', 'approvals', 'reports', 'votes', 'staff', 'salaries', 'spending', 'rota', 'activity'],
   admin: ['today', 'setup', 'staff', 'approvals', 'salaries', 'spending', 'reports', 'rota', 'theatre', 'beds', 'ranges', 'activity', 'work'],
 };
-const NEEDS: Partial<Record<Key, string>> = { blood: 'blood', results: 'lab', samples: 'lab', ranges: 'lab', beds: 'wards', theatre: 'theatre' };
+const NEEDS: Partial<Record<Key, string>> = { blood: 'blood', results: 'lab', samples: 'lab', ranges: 'lab', beds: 'wards', theatre: 'theatre', ambulance: 'ambulance' };
 
 function keysFor(hat: Hat | null, info: Out<'public.info'> | null): Key[] {
   if (!hat) return [];
-  if (hat.type !== 'staff') return ['home', 'book', ...(hat.type === 'patient' || hat.canMedical ? ['care' as const] : []), ...(hat.type === 'patient' || hat.canPay ? ['bill' as const] : []), 'help', 'family', 'profile'];
+  if (hat.type !== 'staff') return ['home', 'book', 'emergency', ...(hat.type === 'patient' || hat.canMedical ? ['care' as const] : []), ...(hat.type === 'patient' || hat.canPay ? ['bill' as const] : []), 'help', 'family', 'profile'];
   const mine = (ROLE[hat.role!] ?? []).filter(k => !NEEDS[k] || (info?.parts as string[] | undefined)?.includes(NEEDS[k]!) !== false);
   // A radiologist or pathologist starts at the reports to sign.
   if (hat.signs?.length && mine.includes('results')) return ['results', ...mine.filter(k => k !== 'results')];
@@ -48,4 +48,4 @@ export const barOf = (tabs: Tab[], hat: Hat | null, t: (k: Word) => string): Tab
 };
 /** Where this person starts. Someone who is not known here yet tells us who they are first. */
 export const firstPath = (hat: Hat | null, info: Out<'public.info'> | null) => '/' + (keysFor(hat, info)[0] ?? 'register');
-export const mayOpen = (hat: Hat | null, info: Out<'public.info'> | null, name: string) => { const key = name === 'life' ? 'care' : name; const keys: string[] = keysFor(hat, info); return keys.length ? keys.includes(key) : key === 'register'; };
+export const mayOpen = (hat: Hat | null, info: Out<'public.info'> | null, name: string) => { const key = name === 'life' ? 'care' : name; const keys: string[] = keysFor(hat, info); return keys.length ? keys.includes(key) : key === 'register' || key === 'emergency'; };

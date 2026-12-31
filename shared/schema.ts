@@ -8,7 +8,7 @@ const at = 'bigint not null';
 
 export const schema = {
   users: { id, phone: 'text not null unique', name: 'text not null', role: 'text', title: 'text', dept: 'text', active: 'boolean not null default true', lang: "text not null default 'en'", fee: 'bigint', days: 'jsonb', from_time: 'text', to_time: 'text', slot_min: 'integer', pay: 'bigint', /** Which reports this doctor checks and signs: lab, scan or both. */ signs: "jsonb not null default '[]'", pass_hash: 'text', pass_tries: 'integer not null default 0', pass_wait: 'bigint', created_at: at },
-  settings: { id, name: 'text not null', kind: 'text not null', phone: 'text', address: 'text', parts: 'jsonb not null', departments: "jsonb not null default '[]'", theatres: "jsonb not null default '[]'", approve_above: 'bigint', done_at: 'bigint' },
+  settings: { id, name: 'text not null', kind: 'text not null', phone: 'text', address: 'text', parts: 'jsonb not null', departments: "jsonb not null default '[]'", theatres: "jsonb not null default '[]'", approve_above: 'bigint', done_at: 'bigint', /** Where the hospital is, and how many km an ambulance fare includes. */ lat: 'double precision', lng: 'double precision', amb_km: 'integer' },
   insurers: { id, name: 'text not null unique', tpa: 'text', portal: 'text', phone: 'text', papers: "jsonb not null default '[]'", active: 'boolean not null default true' },
   otps: { id, phone: 'text not null', code_hash: 'text not null', expires_at: at, attempts: 'integer not null default 0', created_at: at },
   sessions: { id, user_id: ref('users'), expires_at: at, by: "text not null default 'code'", created_at: at },
@@ -49,6 +49,12 @@ export const schema = {
   votes: { id, motion_id: ref('motions'), user_id: ref('users'), choice: 'text not null', created_at: at },
   blood_bags: { id, grp: 'text not null', part: 'text not null', bag_no: 'text not null unique', expiry: 'text not null', status: 'text not null', request_id: 'text', created_at: at },
   blood_requests: { id, visit_id: ref('visits'), patient_id: ref('patients'), part: 'text not null', units: 'integer not null', urgent: 'boolean not null default false', reason: 'text', status: 'text not null', by_id: ref('users'), issued: 'integer', created_at: at, done_at: 'bigint' },
+  vehicles: { id, number: 'text not null', kind: 'text not null', active: 'boolean not null default true', created_at: at },
+  /** One ambulance trip. `away_*` is a trip that a connected hospital drives; `ref_hash` is one that a connected hospital asked us for. Statuses: asked, sent, going, there, moving, done, cancelled. */
+  trips: { id, code: 'text not null', status: 'text not null', urgent: 'boolean not null default false', way: 'text not null', patient_id: refOpt('patients'), by_id: refOpt('users'), name: 'text not null', phone: 'text not null', address: 'text', lat: 'double precision', lng: 'double precision', when_at: 'bigint', need: 'text', note: 'text', move: 'text', oxygen: 'boolean not null default false', kind: 'text',
+    vehicle_id: refOpt('vehicles'), driver_id: refOpt('users'), eta_at: 'bigint', at_lat: 'double precision', at_lng: 'double precision', at_at: 'bigint', state: 'jsonb', bad: 'boolean not null default false', ready_place: 'text', ready_by: 'text', ready_at: 'bigint',
+    away_id: 'text', away_ref: 'text', away_name: 'text', away_phone: 'text', away_at: 'bigint', away_state: 'jsonb', from_hospital: 'text', ref_hash: 'text unique', km: 'integer', fare: 'bigint', visit_id: refOpt('visits'), paid_at: 'bigint', method: 'text', reason: 'text',
+    created_at: at, sent_at: 'bigint', going_at: 'bigint', there_at: 'bigint', moving_at: 'bigint', done_at: 'bigint', cancelled_at: 'bigint', cancelled_by: 'text' },
   payslips: { id, month: 'text not null', user_id: ref('users'), basic: 'bigint not null', unpaid_days: 'real not null default 0', extra: 'bigint not null default 0', cut: 'bigint not null default 0', note: 'text', net: 'bigint', status: 'text not null', paid_at: 'bigint' },
   once: { id, user_id: ref('users'), result: 'jsonb', created_at: at },
   /** `word` and `vars` are kept instead of a sentence, so each person reads it in their own language. */
@@ -84,6 +90,10 @@ export const indexes = [
   `create index if not exists attenders_patient on attenders(patient_id)`,
   `create index if not exists records_patient on records(patient_id)`,
   `create index if not exists consents_patient on consents(patient_id)`,
+  `create index if not exists trips_status on trips(status)`,
+  `create index if not exists trips_patient on trips(patient_id)`,
+  `create index if not exists trips_by on trips(by_id)`,
+  `create index if not exists trips_driver on trips(driver_id)`,
   `create index if not exists tasks_status on tasks(status, role)`,
   `create index if not exists otps_phone on otps(phone, created_at)`,
   `create index if not exists notices_user on notices(user_id, created_at)`,

@@ -4,7 +4,7 @@ import { doer } from '../../core/load';
 import type { Out } from '../../core/api';
 import { UI, View } from '../../ui';
 
-const PARTS: [string, string, string][] = [['wards', 'Wards and beds', 'Admit patients, move beds and plan the way home'], ['insurance', 'Cashless insurance', 'Policies, claims and insurer clocks'], ['pharmacy', 'Pharmacy', 'Give out medicines and keep stock. When off, doctors still prescribe'], ['lab', 'Lab and scans', 'Do tests here. When off, doctors still advise tests'], ['theatre', 'Operation theatre', 'Book operations and run the safety checks'], ['blood', 'Blood bank', 'Keep blood bags, check that they suit the patient and give them out']];
+const PARTS: [string, string, string][] = [['wards', 'Wards and beds', 'Admit patients, move beds and plan the way home'], ['insurance', 'Cashless insurance', 'Policies, claims and insurer clocks'], ['pharmacy', 'Pharmacy', 'Give out medicines and keep stock. When off, doctors still prescribe'], ['lab', 'Lab and scans', 'Do tests here. When off, doctors still advise tests'], ['theatre', 'Operation theatre', 'Book operations and run the safety checks'], ['blood', 'Blood bank', 'Keep blood bags, check that they suit the patient and give them out'], ['ambulance', 'Ambulances', 'Answer emergencies, send your own ambulances and take bookings']];
 const PRESET: Record<string, string[]> = { clinic: ['pharmacy', 'lab'], hospital: ['wards', 'insurance', 'pharmacy', 'lab'], large: PARTS.map(p => p[0]) };
 const lines = (x: string) => x.split(/\n|,/).map(v => v.trim()).filter(Boolean);
 

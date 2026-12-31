@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { action, audit, DAY, dayOf, fail, MIN, must, newId, ROLES, zId, zPhone, zText, type Ctx } from '../kernel';
+import { action, audit, DAY, dayOf, fail, MIN, must, newId, ROLES, uses, zId, zPhone, zText, type Ctx } from '../kernel';
 import { billFor } from '../journey';
 import type { Row } from '../schema';
 
@@ -15,6 +15,7 @@ export const manage = {
     const { now, db } = ctx, today = dayOf(now);
     const beds = await db.find('beds', { status: ['free', 'occupied', 'cleaning'] }), open = await db.find('visits', { kind: 'ipd', ended_at: null }), opd = await db.find('visits', { kind: 'opd', date: today });
     const paid = await db.find('payments', { status: 'paid' }, { since: ['paid_at', now - 8 * DAY] }), claims = await db.find('claims', { stage: ['pre_sent', 'final_sent', 'final_ok'] }), steps = await db.find('steps', { status: 'active' });
+    const fares = (await db.find('trips', { status: 'done' }, { since: ['paid_at', now - 8 * DAY] })), out = await db.find('trips', { status: ['sent', 'going', 'there', 'moving'], away_id: null }), asked = await db.find('trips', { status: 'asked', away_id: null });
     const tasks = await db.find('tasks', {}, { order: 'created_at', desc: true, limit: 300 });
     const done = (await db.find('visits', { kind: 'ipd', status: 'ended' }, { order: 'ended_at', desc: true, limit: 30 }));
     const live = new Set([...open, ...opd.filter(v => !v.ended_at)].map(v => v.id));
@@ -27,7 +28,8 @@ export const manage = {
     return {
       now,
       wards: Object.entries(group(beds, 'ward')).map(([ward, b]) => ({ ward, total: b.length, occupied: b.filter(x => x.status === 'occupied').length, cleaning: b.filter(x => x.status === 'cleaning').length })),
-      days: Array.from({ length: 7 }, (_, i) => { const day = dayOf(now - (6 - i) * DAY); return { day, amount: paid.filter(p => dayOf(p.paid_at) === day).reduce((n, p) => n + p.amount, 0) }; }),
+      days: Array.from({ length: 7 }, (_, i) => { const day = dayOf(now - (6 - i) * DAY); return { day, amount: paid.filter(p => dayOf(p.paid_at) === day).reduce((n, p) => n + p.amount, 0) + fares.filter(t => dayOf(t.paid_at) === day).reduce((n, t) => n + t.fare, 0) }; }),
+      ambulances: (await uses(ctx, 'ambulance')) ? { total: (await db.find('vehicles', { active: true })).length, out: new Set(out.filter(t => t.status !== 'sent' || !t.when_at || t.when_at < now + 60 * MIN).map(t => t.vehicle_id)).size, waiting: asked.filter(t => t.urgent).length } : null,
       money: { running, owed, atInsurers: claims.filter(c => c.stage === 'final_ok').reduce((n, c) => n + c.final_ok, 0) },
       opd: { total: opd.filter(v => v.status !== 'cancelled').length, seen: opd.filter(v => ['after_doctor', 'ended'].includes(v.status)).length },
       waits: Object.entries(group(waits, 'holder')).map(([holder, s]) => ({ holder, count: s.length, late: s.filter(x => now - x.started_at > x.limit_min * MIN).length, longest: Math.round(Math.max(...s.map(x => now - x.started_at)) / MIN) })).sort((a, b) => b.late - a.late || b.longest - a.longest),

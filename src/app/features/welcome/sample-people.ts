@@ -6,7 +6,7 @@ import { UI, View } from '../../ui';
 
 export type Person = Out<'demo.people'>[number];
 /** The three doors on the first screen, and who uses each one. */
-const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family', ['patient', 'attender']], ['care', 'Doctors, nurses and ward', ['doctor', 'nurse', 'support']], ['desk', 'Desks', ['reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging']], ['desk', 'Leading the hospital', ['chairman', 'board', 'admin']]];
+const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family', ['patient', 'attender']], ['care', 'Doctors, nurses and ward', ['doctor', 'nurse', 'support', 'driver']], ['desk', 'Desks', ['reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging']], ['desk', 'Leading the hospital', ['chairman', 'board', 'admin']]];
 /** A number the way people write it: 90000 00013. */
 export const tidy = (phone: string) => phone.replace(/^\+?91(?=\d{10}$)/, '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
 

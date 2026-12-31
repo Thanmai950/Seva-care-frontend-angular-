@@ -1,6 +1,8 @@
 import { AppError, DAY, dayOf, dispatch, MIN, newId, PARTS, type Services } from './kernel';
 import type { Database, Store } from './store';
 import { actions } from './index';
+import { FARES } from './actions/ambulance';
+import { SAMPLE_HOSPITAL } from './places';
 import { SAMPLE_PICTURES } from './pictures';
 
 /** Sample hospital. Every person, policy and price here is invented. */
@@ -20,10 +22,11 @@ const STAFF: [key: string, name: string, role: string, title?: string, dept?: st
   ['drmeera', 'Dr Meera Nair', 'doctor', 'MS General Surgery', 'Surgery'], ['drarjun', 'Dr Arjun Rao', 'doctor', 'MD General Medicine', 'General medicine'], ['drfathima', 'Dr Fathima Begum', 'doctor', 'MD Paediatrics', 'Children'], ['drvikram', 'Dr Vikram Shetty', 'doctor', 'DM Cardiology', 'Heart'],
   ['nurse', 'Lakshmi Prasad', 'nurse', 'Ward sister'], ['reception', 'Kavya Reddy', 'reception', 'Front desk'], ['billing', 'Joseph Mathew', 'billing', 'Billing desk'], ['insurance', 'Neha Kulkarni', 'insurance', 'Insurance desk'],
   ['pharmacy', 'Ravi Teja', 'pharmacy', 'Pharmacist'], ['lab', 'Anita Das', 'lab', 'Lab technician'], ['imaging', 'Salim Pasha', 'imaging', 'X-ray and scan technician'], ['drkiran', 'Dr Kiran Joshi', 'doctor', 'MD Radiology', 'X-ray and scan'], ['drleela', 'Dr Leela Thomas', 'doctor', 'MD Pathology', 'Lab'], ['support', 'Manju Gowda', 'support', 'Ward support'],
+  ['driver', 'Basava Naik', 'driver', 'Ambulance driver'], ['driver2', 'Yogesh Kumar', 'driver', 'Ambulance driver'],
   ['chairman', 'Raghunath Pai', 'chairman', 'Chairman'], ['board2', 'Zubeda Merchant', 'board', 'Board member'], ['board3', 'Thomas Kurian', 'board', 'Board member'],
 ];
 /** Sample phone numbers that are easy to type, one for every kind of login. The code is always DEMO_CODE. */
-const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3', 'imaging', 'drkiran', 'drleela'].map((k, i) => [k, String(9000000001 + i)]));
+const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3', 'imaging', 'drkiran', 'drleela', 'driver', 'driver2'].map((k, i) => [k, String(9000000001 + i)]));
 const WARDS: [ward: string, prefix: string, category: string, rupees: number, count: number][] = [['General ward', 'G', 'general', 1800, 8], ['Twin sharing', 'T', 'twin', 3500, 6], ['Private rooms', 'P', 'private', 6500, 5], ['Intensive care', 'I', 'icu', 12000, 4]];
 
 export async function seed(store: Store, now: number) {
@@ -46,7 +49,9 @@ export async function seed(store: Store, now: number) {
   for (const s of STAFF) await user(...s);
   // These two sign reports and see no outpatients.
   for (const [who, kind] of [['drkiran', 'scan'], ['drleela', 'lab']]) await store.update('users', ids.get(who)!, { signs: [kind], days: [] });
-  await store.insert('settings', { id: 'hospital', name: 'Rekha Hospital', kind: 'large', phone: '080 4000 0100', address: '14 Lake Road, Bengaluru', parts: [...PARTS], departments: ['Surgery', 'General medicine', 'Children', 'Heart'], theatres: ['Theatre 1', 'Theatre 2'], approve_above: 50000_00, done_at: now - 100 * DAY });
+  await store.insert('settings', { id: 'hospital', name: 'Rekha Hospital', kind: 'large', phone: '080 4000 0100', address: '14 Lake Road, Bengaluru', parts: [...PARTS], departments: ['Surgery', 'General medicine', 'Children', 'Heart'], theatres: ['Theatre 1', 'Theatre 2'], approve_above: 50000_00, done_at: now - 100 * DAY, ...SAMPLE_HOSPITAL, amb_km: 10 });
+  for (const [i, [id, label]] of FARES.entries()) await store.insert('tariff', { id, label, category: 'ambulance', price: [800, 1500, 3500, 25][i]! * 100 });
+  for (const [number, kind] of [['KA 05 AB 1108', 'icu'], ['KA 05 AB 2204', 'basic'], ['KA 05 MC 3310', 'transport']]) await store.insert('vehicles', { id: newId(), number, kind, created_at: now - 90 * DAY });
   for (const [name, tpa, papers] of [['Suraksha General Insurance', 'MedAssist TPA', ['insurance_card', 'id_proof', 'doctor_letter']], ['Janata Health Insurance', null, ['insurance_card', 'id_proof']]] as const) await store.insert('insurers', { id: newId(), name, tpa, papers: [...papers], active: true });
   for (const [id, label, category, rupees, payable = true, tags = [], stock, reorder] of TARIFF) await store.insert('tariff', { id, label, category, price: rupees * 100, payable, tags, stock: stock ?? null, reorder: reorder ?? null, expiry: stock ? dayOf(now + 280 * DAY) : null });
   for (const [part, label, rupees] of [['red', 'Blood, red cells, one bag', 1450], ['whole', 'Whole blood, one bag', 1450], ['plasma', 'Plasma, one bag', 400], ['platelets', 'Platelets, one bag', 400]] as const) await store.insert('tariff', { id: 'blood_' + part, label, category: 'blood', price: rupees * 100 });
@@ -150,6 +155,7 @@ export async function seed(store: Store, now: number) {
 
   await newer(store, now, ids, at, { beds, suresh: v.id });
   await leadership(store, now, ids, at);
+  await ambulances(store, now, ids, at, suresh);
   await at(30, 'insurance', 'claim.ask', { id: claim.id, text: 'The insurer wants a photo ID for Suresh before it pays. A clear photo of the Aadhaar card, PAN card or passport is enough.', kinds: ['id_proof'] });
   const [ja] = await store.find('insurers', { name: 'Janata Health Insurance' });
   await at(D, 'asha', 'policy.save', { patientId: asha, insurerId: ja.id, insurer: ja.name, tpa: '', number: 'JH-77120', sumLeft: 500000_00, roomCap: 5000_00, proportionate: true, copay: 0, validTo: dayOf(now + 200 * DAY) });
@@ -303,10 +309,28 @@ async function newer(store: Store, now: number, ids: Map<string, string>, at: At
     const p = await at(30, 'reception', 'patient.create', { name, dob, sex, phone: '98450004' + (10 + i), allergies: [] });
     await at(29, 'reception', 'visit.book', { patientId: p.id, doctorId: ids.get(doctor), date: day(ahead), reason });
   }
-  const before = new Date(Date.parse(dayOf(now).slice(0, 7) + '-15T00:00:00Z') - 30 * DAY).toISOString().slice(0, 7), pay: Record<string, number> = { doctor: 140000, nurse: 34000, admin: 72000, reception: 24000, billing: 28000, insurance: 28000, pharmacy: 30000, lab: 27000, imaging: 29000, support: 18000 };
+  const before = new Date(Date.parse(dayOf(now).slice(0, 7) + '-15T00:00:00Z') - 30 * DAY).toISOString().slice(0, 7), pay: Record<string, number> = { doctor: 140000, nurse: 34000, admin: 72000, reception: 24000, billing: 28000, insurance: 28000, pharmacy: 30000, lab: 27000, imaging: 29000, driver: 21000, support: 18000 };
   for (const u of await store.find('users')) if (pay[u.role]) {
     await store.update('users', u.id, { pay: pay[u.role] * 100 });
     await store.insert('payslips', { id: newId(), month: before, user_id: u.id, basic: pay[u.role] * 100, net: pay[u.role] * 100, status: 'paid', paid_at: now - 24 * DAY });
+  }
+}
+
+/** One emergency on its way in, one trip home booked for tomorrow, a fare to collect, and two months of finished trips. The second driver is out; the first is free. */
+async function ambulances(store: Store, now: number, ids: Map<string, string>, at: At, suresh: string) {
+  const cars = await store.find('vehicles', {}, { order: 'number' }), [icu, basic, transport] = cars as [any, any, any], place = { lat: 12.938, lng: 77.627 };
+  for (const who of ['driver', 'driver2']) if (!(await store.find('duty', { user_id: ids.get(who), out_at: null })).length) await store.insert('duty', { id: newId(), user_id: ids.get(who), in_at: now - 130 * MIN, out_at: null });
+  const { id } = await at(26, 'reception', 'ambulance.ask', { urgent: true, need: 'chest', name: 'Venkatesh Murthy', phone: '9845000511', address: '27, 4th Cross, Koramangala, near the water tank', ...place, note: 'Sixty years old, sweating' });
+  await store.update('trips', id, place);
+  await at(25, 'reception', 'ambulance.send', { id, vehicleId: icu.id, driverId: ids.get('driver2') });
+  for (const [ago, to] of [[24, 'going'], [13, 'there'], [5, 'moving']] as const) await at(ago, 'driver2', 'trip.step', { id, to });
+  await at(4, 'driver2', 'trip.state', { id, awake: 'yes', breathing: 'hard', bleeding: false, pulse: 108, spo2: 93, note: 'Oxygen started' });
+  await store.update('trips', id, { eta_at: now + 9 * MIN });
+  await at(35, 'divya', 'ambulance.ask', { patientId: suresh, urgent: false, way: 'home', at: Date.parse(dayOf(now + DAY) + 'T11:00:00+05:30'), name: 'Suresh Kumar', phone: '9000000013', address: '52, 9th Main, Jayanagar', move: 'wheelchair', kind: 'transport' });
+  let s = 11; const any = (n: number) => Math.floor((s = s * 48271 % 2147483647) / 2147483647 * n), people = await store.find('patients', {}, { order: 'created_at', limit: 30 });
+  for (let ago = 60; ago > 0; ago -= 1 + any(3)) {
+    const p = people[any(people.length)]!, urgent = any(3) > 0, car = urgent ? [icu, basic][any(2)] : transport, t0 = Date.parse(dayOf(now - ago * DAY) + 'T00:00:00+05:30') + (7 * 60 + any(14 * 60)) * MIN, there = t0 + (9 + any(12)) * MIN, km = 3 + any(16), done = there + (15 + any(20)) * MIN, fare = ({ transport: 800, basic: 1500, icu: 3500 } as Record<string, number>)[car.kind]! * 100 + Math.max(0, km - 10) * 25_00;
+    await store.insert('trips', { id: newId(), code: 'A' + String(1000 + ago * 7), status: 'done', urgent, way: any(4) || urgent ? 'in' : 'home', patient_id: p.id, by_id: ids.get('reception'), name: p.name, phone: p.phone || '9845000000', address: 'Bengaluru', vehicle_id: car.id, driver_id: ids.get(any(2) ? 'driver' : 'driver2'), km, fare, paid_at: ago > 1 ? done + 20 * MIN : null, method: ago > 1 ? ['upi', 'cash', 'card'][any(3)] : null, created_at: t0, sent_at: t0 + 2 * MIN, going_at: t0 + 3 * MIN, there_at: there, moving_at: there + 5 * MIN, done_at: done });
   }
 }
 

@@ -5,7 +5,7 @@ import type { Store } from './store';
 import type { Word } from './words';
 
 type Write = { table: Table; made: boolean; row: Row; patch: Row };
-const WATCHED: Table[] = ['tasks', 'steps', 'visits', 'orders', 'notes', 'claims', 'shares', 'requests', 'leaves', 'motions', 'payslips'];
+const WATCHED: Table[] = ['tasks', 'steps', 'visits', 'orders', 'notes', 'claims', 'shares', 'requests', 'leaves', 'motions', 'payslips', 'trips'];
 
 /** Passes every call on to the database and remembers the writes that somebody may need to hear about. */
 export function watch(db: Store): { store: Store; writes: Write[] } {
@@ -88,6 +88,18 @@ async function newsOf(ctx: Ctx, w: Write): Promise<News | News[] | null> {
     case 'leaves':
       if (made) return { to: row.status === 'asked' ? await staff('admin') : [], word: 'n_leave', vars: { x: (await db.get('users', row.user_id))?.name }, path: 'approvals' };
       return patch.status === 'approved' || patch.status === 'declined' ? { to: [row.user_id], word: patch.status === 'approved' ? 'n_yes' : 'n_no', path: 'work' } : null;
+    case 'trips': {
+      const p = await db.get('patients', row.patient_id), known = async () => [...new Set([row.by_id as Who, ...(p ? await family(p.id) : [])])], told = async () => ({ to: (await Promise.all((await known()).filter(x => !!x).map(async x => ((await db.get('users', x))?.role && x === row.by_id && p?.user_id !== x ? null : x)))), path: 'emergency', urgent: row.urgent as boolean });
+      if (made) return row.away_id ? null : { to: await staff('reception'), word: row.urgent ? 'n_amb_ask' : 'n_amb_plan', vars: { place: row.code, ...(row.when_at ? { at: row.when_at } : {}) }, path: 'ambulance', urgent: row.urgent };
+      if (row.away_id && patch.status === 'sent') return { ...await told(), word: 'n_amb_sent' };
+      if (patch.driver_id) return [{ ...await told(), word: 'n_amb_sent' }, { to: [row.driver_id], word: 'n_trip', vars: { place: row.code }, path: 'trips', urgent: row.urgent }];
+      if (patch.status === 'there' && row.way === 'in' && patch.there_at) return { ...await told(), word: 'n_amb_there' };
+      if (patch.status === 'done' && patch.done_at) return { ...await told(), word: 'n_amb_done', urgent: false };
+      if (turned('status', 'cancelled')) return [{ ...await told(), word: 'n_amb_off' }, { to: [row.driver_id], word: 'n_trip_off', vars: { place: row.code }, path: 'trips', urgent: true }, ...(row.away_id ? [] : [{ to: await staff('reception'), word: 'n_trip_off' as Word, vars: { place: row.code }, path: 'ambulance' }])];
+      if (patch.ready_place && !row.away_id) return { to: [row.driver_id], word: 'n_ready', vars: { place: row.ready_place }, path: 'trips' };
+      if (patch.bad) return [{ to: await staff('nurse'), word: 'n_amb_bad', vars: { place: row.code }, path: 'ambulance', urgent: true }, { to: await staff('doctor'), word: 'n_amb_bad', vars: { place: row.code }, path: 'ambulance', urgent: true }];
+      return null;
+    }
     case 'motions': return made ? { to: [...await staff('board'), ...await staff('chairman')], word: 'n_vote', path: 'votes' } : null;
     case 'payslips': return turned('status', 'paid') ? { to: [row.user_id], word: 'n_paid', vars: { month: row.month }, path: 'work' } : null;
   }

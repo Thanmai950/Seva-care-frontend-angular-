@@ -96,7 +96,7 @@ export const desk = {
     if (!from.unknown || from.id === to.id || to.unknown) fail('Only an emergency record can be joined to a known patient');
     if (from.blood && to.blood && from.blood !== to.blood) fail(`The blood groups differ, ${from.blood} and ${to.blood}. Check that this is the same person`);
     if ((await ctx.db.find('visits', { patient_id: to.id, kind: 'ipd', ended_at: null })).length) fail('That patient is already admitted. Check that this is the same person');
-    for (const t of ['visits', 'orders', 'pictures', 'operations', 'documents', 'tasks', 'policies', 'blood_requests', 'attenders'] as const) for (const r of await ctx.db.find(t, { patient_id: from.id })) await ctx.db.update(t, r.id, { patient_id: to.id });
+    for (const t of ['visits', 'orders', 'pictures', 'operations', 'documents', 'tasks', 'policies', 'blood_requests', 'attenders', 'trips'] as const) for (const r of await ctx.db.find(t, { patient_id: from.id })) await ctx.db.update(t, r.id, { patient_id: to.id });
     await ctx.db.update('patients', to.id, { blood: to.blood ?? from.blood, allergies: [...new Set([...to.allergies, ...from.allergies])] });
     await ctx.db.update('patients', from.id, { name: `Joined to ${to.uhid}`, joined_to: to.id });
     await audit(ctx, 'patient_joined', to.id, from.uhid);
