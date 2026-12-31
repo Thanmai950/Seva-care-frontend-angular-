@@ -8,7 +8,7 @@ const KINDS: [string, string][] = [['doctor', 'Doctor visits'], ['nursing', 'Nur
 const COMMON: Record<string, string> = {
   doctor: 'Doctor ward visit\nSpecialist ward visit\nEmergency doctor visit', nursing: 'Nursing care, one day\nIntensive care nursing, one day', procedure: 'Wound dressing\nStitches\nPlaster\nInjection\nIV drip\nNormal delivery\nCaesarean delivery\nAppendix surgery\nHernia surgery\nCataract surgery\nOperation theatre, one hour',
   lab: 'Complete blood count\nBlood sugar, fasting\nBlood sugar, after food\nHbA1c\nLipid profile\nKidney function test\nLiver function test\nThyroid profile\nUrine routine\nDengue test\nMalaria test\nBlood group', scan: 'Chest X-ray\nUltrasound, abdomen\nPregnancy scan\nECG\nEcho\nCT scan, head\nMRI, spine', blood: 'Cryoprecipitate, one bag\nGrouping and crossmatch', supplies: 'Gloves, masks and gowns\nToiletry kit\nAttender meal',
-  medicine: 'Paracetamol 650 mg\nAmoxicillin 500 mg\nAzithromycin 500 mg\nCetirizine 10 mg\nPantoprazole 40 mg\nOndansetron 4 mg\nIbuprofen 400 mg\nMetformin 500 mg\nAmlodipine 5 mg\nTelmisartan 40 mg\nAtorvastatin 10 mg\nORS sachet',
+  ambulance: 'Oxygen on the way\nWaiting, one hour\nAttendant nurse, one trip', medicine: 'Paracetamol 650 mg\nAmoxicillin 500 mg\nAzithromycin 500 mg\nCetirizine 10 mg\nPantoprazole 40 mg\nOndansetron 4 mg\nIbuprofen 400 mg\nMetformin 500 mg\nAmlodipine 5 mg\nTelmisartan 40 mg\nAtorvastatin 10 mg\nORS sachet',
 };
 const PRICE = /^(.*?)\s*[\t,;]\s*₹?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*$/;
 const rowsOf = (text: string) => text.split('\n').map(x => x.trim()).filter(Boolean);

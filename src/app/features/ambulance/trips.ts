@@ -41,8 +41,10 @@ export class Trips extends View {
   protected map(x: Trip, d: Out<'trips.mine'>) { const toUs = (x.way === 'in') === (x.status === 'moving'); return wayTo(toUs ? d.hospital : x); }
   protected minutes(x: Trip) { return x.etaAt && ['sent', 'going', 'moving'].includes(x.status) && x.etaAt - now() < 5_400_000 ? Math.max(0, Math.ceil((x.etaAt - now()) / 60_000)) : null; }
   protected async step(x: Trip) {
-    const to = NEXT[x.status], at = this.where.sample ? null : await this.where.find();
-    if (await this.do.run('trip.step', { id: x.id, to, ...(at ?? {}), ...(to === 'done' && this.km() ? { km: Number(this.km()) } : {}) }, this.t(('st_' + to) as Word)) && to === 'done') this.km.set('');
+    const to = NEXT[x.status];
+    if (!await this.do.run('trip.step', { id: x.id, to, ...(to === 'done' && this.km() ? { km: Number(this.km()) } : {}) }, this.t(('st_' + to) as Word))) return;
+    // The step is saved at once. Where the ambulance is follows a moment later.
+    if (to === 'done') this.km.set(''); else if (!this.where.sample) { const p = await this.where.find(); if (p) this.app.call('trip.place', { id: x.id, ...p }).catch(() => {}); }
   }
   private readonly onRoad = computed(() => { const x = this.got.data()?.open[0]; return x && ['going', 'moving'].includes(x.status) ? x.id as string : null; });
   constructor() {

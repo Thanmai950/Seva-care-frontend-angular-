@@ -25,7 +25,7 @@ export class Shell extends View {
   protected readonly rest = computed(() => this.family() ? [] : this.tabs().slice(this.bar().length));
   protected readonly at = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), startWith(null), map(() => { const k = this.router.url.split(/[/?#]/)[1]; return k === 'life' ? 'care' : k; })));
   /** On a phone, pages without a place in the bar belong to Profile for a family. */
-  protected readonly barAt = computed(() => { const k = this.at(); return !this.family() || this.bar().some(x => x.key === k) ? k : 'profile'; });
+  protected readonly barAt = computed(() => { const k = this.at(); return !this.family() || this.bar().some(x => x.key === k) ? k : k === 'emergency' ? 'home' : 'profile'; });
   protected readonly inRest = computed(() => this.rest().some(x => x.key === this.at()));
   protected hatName(h: Hat) { return h.type === 'staff' ? this.roleName[h.role!] : h.type === 'patient' ? this.t('activePatient') : this.t('careOf', { x: h.name ?? '' }); }
   protected account() { if (this.family()) this.app.go('profile'); else this.open.set('menu'); }
