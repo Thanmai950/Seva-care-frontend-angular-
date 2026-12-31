@@ -50,6 +50,10 @@ Everyone in the sample hospital is invented. Sign in with a number below and the
 
 Any other number signs in as a new patient.
 
+## Blood reports, X-rays and scans
+
+A doctor orders a test. The lab or the ward takes the sample and types the values, and high, low and dangerous ones are marked while typing. The scan room gives a time, asks the safety questions and adds the pictures. A pathologist or radiologist signs the report, and the patient follows each step on the phone and reads the report in plain words. The full flow is in the backend's README. The ranges are starting values for adults: each lab confirms its own under **Test ranges**.
+
 ## Use it for a hospital
 
 `npm run build` makes `dist/browser`. The server shows it when `WEB_DIR` points to that folder, and the server's Docker image builds it by itself. Notifications, payments and text messages are set up on the server; see its README.
