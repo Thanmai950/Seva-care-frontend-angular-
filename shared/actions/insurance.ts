@@ -41,7 +41,7 @@ const policyAccess = async (ctx: Ctx, patientId: string, change: boolean) => {
 };
 
 export const insurance = {
-  'insurers.list': action('user', z.object({}), async ctx => (await ctx.db.find('insurers', { active: true }, { order: 'name' })).map(x => ({ id: x.id as string, name: x.name as string, tpa: x.tpa as string | null, papers: x.papers as string[], ...(isStaff(ctx) ? { portal: x.portal as string | null, phone: x.phone as string | null } : { portal: null, phone: null }) }))),
+  'insurers.list': action('user', z.object({}), async ctx => (await ctx.db.find('insurers', { active: true }, { order: 'name' })).map(x => ({ id: x.id as string, name: x.name as string, tpa: x.tpa as string | null, papers: x.papers as string[], connected: (x.connected ?? null) as string | null, ...(isStaff(ctx) ? { portal: x.portal as string | null, phone: x.phone as string | null } : { portal: null, phone: null }) }))),
   'insurers.save': action(['admin', 'insurance'], z.object({ id: zId.optional(), name: zText(80), tpa: z.string().trim().max(80).optional(), portal: z.string().trim().max(200).refine(v => !v || /^https:\/\/\S+$/.test(v), 'The portal address must start with https://').optional(), phone: z.string().trim().max(20).optional(), papers: z.array(z.enum(PAPER_KINDS)).max(8), active: z.boolean().optional() }), async (ctx, i) => {
     const row = { name: i.name, tpa: i.tpa || null, portal: i.portal || null, phone: i.phone || null, papers: i.papers, active: i.active ?? true };
     const [same] = await ctx.db.find('insurers', { name: i.name });

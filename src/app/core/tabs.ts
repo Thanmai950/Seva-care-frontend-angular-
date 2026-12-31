@@ -11,7 +11,7 @@ export const GROUPS: Group[] = ['Hospital', 'Money', 'People', 'You'];
 const TABS = {
   home: ['t:home', 'home', 'You'], book: ['t:bookVisit', 'calendar', 'You'], emergency: ['t:ambulance', 'ambulance', 'You'], profile: ['t:profile', 'user', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:records', 'file', 'You'], help: ['t:help', 'question', 'You'], family: ['t:family', 'family', 'You'],
   tasks: ['t:tasks', 'tasks', 'Hospital'], ambulance: ['Ambulance', 'ambulance', 'Hospital'], trips: ['t:trips', 'ambulance', 'Hospital'], work: ['t:myWork', 'work', 'You'], patients: ['Patients', 'family', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
-  desk: ['Front desk', 'staff', 'Hospital'], bookings: ['Bookings', 'calendar', 'Hospital'], bills: ['Bills', 'bill', 'Money'], claims: ['Claims', 'shield', 'Money'], insurers: ['Insurers', 'staff', 'Money'],
+  desk: ['Front desk', 'staff', 'Hospital'], bookings: ['Bookings', 'calendar', 'Hospital'], bills: ['Bills', 'bill', 'Money'], claims: ['Claims', 'shield', 'Money'], insurers: ['Insurers', 'staff', 'Money'], company: ['Claims', 'shield', 'Money'], payouts: ['Payments', 'wallet', 'Money'],
   results: ['Reports', 'file', 'Hospital'], samples: ['Samples', 'lab', 'Hospital'], ranges: ['Test ranges', 'setup', 'Hospital'], orders: ['Medicines', 'pill', 'Hospital'], stock: ['Stock', 'box', 'Hospital'], blood: ['Blood bank', 'blood', 'Hospital'], today: ['Today', 'home', 'Hospital'], reports: ['Reports', 'chart', 'Hospital'], votes: ['Votes', 'vote', 'Hospital'],
   approvals: ['Approvals', 'check', 'Money'], salaries: ['Salaries', 'wallet', 'Money'], spending: ['Spending', 'price', 'Money'], staff: ['Staff', 'staff', 'People'], rota: ['Rota', 'clock', 'People'], activity: ['Activity', 'log', 'People'], setup: ['Setup', 'setup', 'Hospital'],
 } satisfies Record<string, [string, IconName, Group]>;
@@ -19,7 +19,7 @@ type Key = keyof typeof TABS;
 
 const ROLE: Record<string, Key[]> = {
   doctor: ['patients', 'results', 'theatre', 'tasks', 'ambulance', 'work'], nurse: ['patients', 'samples', 'tasks', 'beds', 'ambulance', 'theatre', 'rota', 'work'], support: ['tasks', 'beds', 'work'], driver: ['trips', 'work'],
-  reception: ['desk', 'ambulance', 'bookings', 'beds', 'bills', 'tasks', 'work'], billing: ['bills', 'tasks', 'work'], insurance: ['claims', 'insurers', 'tasks', 'work'],
+  reception: ['desk', 'ambulance', 'bookings', 'beds', 'bills', 'tasks', 'work'], billing: ['bills', 'tasks', 'work'], insurance: ['claims', 'insurers', 'tasks', 'work'], insurer: ['company', 'payouts'],
   pharmacy: ['orders', 'stock', 'tasks', 'work'], lab: ['orders', 'blood', 'ranges', 'tasks', 'work'], imaging: ['orders', 'tasks', 'work'], board: ['today', 'reports', 'votes'],
   chairman: ['today', 'approvals', 'reports', 'votes', 'staff', 'salaries', 'spending', 'rota', 'activity'],
   admin: ['today', 'setup', 'staff', 'approvals', 'salaries', 'spending', 'reports', 'rota', 'theatre', 'beds', 'ranges', 'activity', 'work'],

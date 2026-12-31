@@ -72,8 +72,17 @@ async function newsOf(ctx: Ctx, w: Write): Promise<News | News[] | null> {
     }
     case 'claims': {
       const visit = await db.get('visits', row.visit_id), to = async () => ({ to: await family(visit!.patient_id, 'can_pay'), patientId: visit!.patient_id, path: 'home' });
-      if (!made && patch.ask) return { ...await to(), word: 'n_papers', urgent: true };
-      return !made && ['pre_ok', 'final_ok', 'rejected'].includes(patch.stage) ? { ...await to(), word: 'n_insurer' } : null;
+      if (made) return null;
+      if (patch.ask) return { ...await to(), word: 'n_papers', urgent: true };
+      const policy = await db.get('policies', row.policy_id), vars = { place: policy?.policy_no }, company = (await db.get('insurers', policy?.insurer_id))?.connected ? (await db.find('users', { insurer_id: policy!.insurer_id, active: true })).map(u => u.id as string) : [];
+      if (['pre_sent', 'final_sent'].includes(patch.stage)) return { to: company, word: 'n_claim_new', vars, path: 'company' };
+      if (patch.reminded_at) return { to: company, word: 'n_claim_remind', vars, path: 'company' };
+      if (row.log.at(-1)?.event === 'reply') return { to: company, word: 'n_claim_reply', vars, path: 'company' };
+      // A connected company answers by itself, so the desk has to be told.
+      const desk = ctx.user?.role === 'insurer' ? await staff('insurance') : [];
+      if (patch.query) return { to: desk, word: 'n_claim_ask', vars, path: 'claims', urgent: true };
+      if (patch.stage === 'settled' || patch.short_state === 'paid') return { to: desk.length ? [...desk, ...await staff('billing')] : [], word: 'n_claim_paid', vars, path: 'claims' };
+      return ['pre_ok', 'final_ok', 'rejected'].includes(patch.stage) ? [{ ...await to(), word: 'n_insurer' }, { to: desk, word: 'n_insurer', vars, path: 'claims' }] : null;
     }
     case 'shares': {
       if (!made) return null;

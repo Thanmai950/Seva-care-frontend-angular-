@@ -3,37 +3,8 @@
  * Start the server first: npm run demo. Then: BASE=http://localhost:4000 npm run test:screens
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { chromium, type Page } from 'playwright-core';
-
-const base = process.env.BASE ?? 'http://localhost:4000', shots = process.env.SHOTS;
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const problems: string[] = [];
-async function enter(name: string, width: number, height: number) {
-  const page = await (await browser.newContext({ viewport: { width, height }, timezoneId: 'Asia/Kolkata' })).newPage();
-  page.setDefaultTimeout(8000);
-  page.on('pageerror', e => problems.push(`${name}: ${e.message}`)); page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d|ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text())) problems.push(`${name}: ${m.text().slice(0, 200)}`); });
-  await page.goto(base + '/signin'); await signIn(page, name);
-  return page;
-}
-/** Pressing a sample person fills in their number and the code, then Verify & Enter is the same as for anyone. */
-const signIn = async (p: Page, name: string) => { await button(p, 'Choose a sample login').click(); await p.getByRole('dialog').getByRole('button', { name: new RegExp('^' + name) }).first().click(); await p.getByRole('textbox', { name: /OTP sent to/ }).waitFor(); await button(p, 'Verify & Enter').click(); await p.getByRole('navigation').first().waitFor(); };
-const button = (p: Page, name: string | RegExp) => { const how = { name, exact: typeof name === 'string' }; return p.getByRole('button', how).or(p.getByRole('link', how)); };
-const menu = (p: Page, name: string) => p.getByRole('navigation').getByRole('link', { name, exact: true });
-/** On a phone a family finds Bill, Help and Family on Home and in Profile, not in the bar at the bottom. */
-const tab = async (p: Page, name: string) => { if (!await menu(p, name).count()) await menu(p, 'Home').click(); await menu(p, name).first().click(); };
-const fill = (p: Page, label: string, v: string) => p.getByRole('textbox', { name: label, exact: true }).fill(v);
-const sees = (p: Page, text: string | RegExp) => p.getByText(text).first().waitFor();
-const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-/** Checks the screen against WCAG 2.1 A and AA rules that a machine can test. */
-const access = async (p: Page, n: string) => {
-  await p.evaluate(axe);
-  const found = await p.evaluate(() => (globalThis as any).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }).then((r: any) => r.violations.map((v: any) => `${v.id}: ${v.nodes.slice(0, 2).map((x: any) => x.html.slice(0, 160) + ' ' + (x.any[0]?.message ?? '')).join(' | ')} (${v.nodes.length})`)));
-  for (const f of found as string[]) problems.push(`accessibility, ${n}: ${f}`);
-};
-const snap = async (p: Page, n: string) => { await p.waitForTimeout(500); await access(p, n); if (shots) { await p.screenshot({ path: `${shots}/${n}.png` }); } };
-const step = async (name: string, f: () => Promise<void>) => { const t = Date.now(); try { await f(); console.log(`ok   ${name} (${Date.now() - t} ms)`); } catch (e) { console.log(`FAIL ${name}`); if (shots) for (const [i, c] of browser.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${shots}/fail-${i}.png` }); throw e; } };
+import { base, browser, button, enter, fill, finish, menu, problems, sees, signIn, snap, step, tab } from './kit.js';
 
 const [divya, arun, neha, nurse, support] = await Promise.all([enter('Divya', 390, 844), enter('Arun', 390, 844), enter('Neha', 1360, 850), enter('Lakshmi', 390, 844), enter('Manju', 390, 844)]);
 
@@ -80,8 +51,10 @@ await step('signing in with a password, and changing it', async () => {
 });
 await step('attender without health access has no Records tab', async () => { assert.equal(await menu(arun, 'Records').count(), 0); });
 await step('family sees who they wait for and reminds them', async () => { await sees(divya, 'Waiting for: Insurance company'); await button(divya, 'Remind them').click(); await sees(divya, 'Reminder sent'); });
-await step('insurance desk records the final approval', async () => {
-  await button(neha, /^Suresh Kumar/).click(); await fill(neha, 'Approved amount', '68000'); await fill(neha, 'Approval number', 'FA-2207'); await snap(neha, 'claim'); await button(neha, 'Record approval').click(); await sees(neha, 'Final approval received, ₹68,000');
+await step('the insurance company approves, and the hospital’s desk sees it by itself', async () => {
+  await button(neha, /^Suresh Kumar/).click(); await sees(neha, 'Waiting for the company’s answer'); await snap(neha, 'claim');
+  const firm = await enter('Farida', 390, 844); await sees(firm, /^Sample only/); await snap(firm, 'company'); await button(firm, /^Suresh Kumar/).click(); await fill(firm, 'Approved amount', '68000'); await fill(firm, 'Why is it lower?', 'Room rent above the policy limit'); await snap(firm, 'company-claim'); await button(firm, 'Approve ₹68,000').click(); await sees(firm, 'Final approval received, ₹68,000'); await firm.context().close();
+  await sees(neha, 'Final approval received, ₹68,000');
 });
 await step('family’s phone changes by itself, then they split the bill', async () => {
   await sees(divya, 'Your turn: pay the bill'); await snap(divya, 'turn'); await tab(divya, 'Bill'); await sees(divya, 'Confirmed by the insurer'); await button(divya, 'Split with family').click(); await divya.getByRole('checkbox', { name: 'Suresh Kumar' }).click(); await snap(divya, 'split'); await button(divya, 'Send shares').click(); await sees(divya, /Your share is/);
@@ -112,7 +85,7 @@ await step('pharmacy and lab finish; reception takes the payment', async () => {
 await step('patient asks for water; support sees it', async () => { await tab(asha, 'Help'); await button(asha, 'Water').click(); await sees(asha, /Asked/); await sees(support, 'Asha Menon'); });
 await step('front desk registers and admits an insured patient', async () => {
   await button(desk, 'New patient').click(); await fill(desk, 'Full name', 'Test Person'); await fill(desk, 'Mobile number', '9876500001'); await desk.getByLabel('Date of birth', { exact: true }).fill('1980-05-05'); await desk.getByRole('radio', { name: 'Male', exact: true }).click(); await fill(desk, 'Allergies', 'Penicillin'); await button(desk, 'Register').click();
-  await desk.getByRole('radio', { name: 'Admit to a bed' }).click(); await fill(desk, 'Bed', 'T03'); await desk.getByRole('radio', { name: /^T03/ }).click(); await desk.getByRole('radio', { name: /Meera/ }).click(); await fill(desk, 'Reason for admission', 'Observation'); await desk.getByRole('switch', { name: 'Has health insurance' }).click(); await desk.getByRole('radio', { name: 'Janata Health Insurance' }).click(); await fill(desk, 'Policy number', 'T-1'); await fill(desk, 'Cover left', '200000'); await snap(desk, 'admit'); await button(desk, 'Admit').click(); await sees(desk, /Admitted/); await neha.getByRole('button', { name: 'Back' }).click(); await sees(neha, 'Test Person');
+  await desk.getByRole('radio', { name: 'Admit to a bed' }).click(); await fill(desk, 'Bed', 'T03'); await desk.getByRole('radio', { name: /^T03/ }).click(); await desk.getByRole('radio', { name: /Meera/ }).click(); await fill(desk, 'Reason for admission', 'Observation'); await desk.getByRole('switch', { name: 'Has health insurance' }).click(); await desk.getByRole('radio', { name: 'New India Assurance' }).click(); await fill(desk, 'Policy number', 'T-1'); await fill(desk, 'Cover left', '200000'); await snap(desk, 'admit'); await button(desk, 'Admit').click(); await sees(desk, /Admitted/); await neha.getByRole('button', { name: 'Back' }).click(); await sees(neha, 'Test Person');
 });
 await step('front desk: emergency patient, then their name, then a moved booking', async () => {
   await button(desk, 'Emergency').click(); await fill(desk, 'What happened', 'Fell from a ladder'); await desk.getByRole('radio', { name: 'Female' }).click(); await fill(desk, 'Age, about', '40'); await fill(desk, 'Bed', 'I01'); await desk.getByRole('radio', { name: /^I01/ }).click(); await desk.getByRole('radio', { name: /Meera/ }).click(); await snap(desk, 'emergency'); await button(desk, 'Admit now').click(); await sees(desk, 'Admitted. The doctor has been alerted');
@@ -130,12 +103,12 @@ await step('admin sees the activity and board figures', async () => { await snap
 const pick = (p: Page, name: string | RegExp) => p.getByRole('radio', { name, exact: typeof name === 'string' }).click();
 await step('insurance desk asks the family for papers; the policy is saved at home', async () => {
   await button(neha, /^Harish Patil/).click(); await sees(neha, /Still missing/); await snap(neha, 'claim-papers'); await button(neha, 'Ask the family').click(); await fill(neha, 'Message (optional)', 'Please bring the card'); await snap(neha, 'claim-ask'); await button(neha, 'Send to the family').click(); await sees(neha, 'Sent to the family');
-  await tab(neha, 'Insurers'); await sees(neha, 'Suraksha General Insurance'); await snap(neha, 'insurers');
-  await tab(asha, 'Bill'); await sees(asha, 'My insurance'); await button(asha, 'Add policy').click(); await pick(asha, 'Suraksha General Insurance'); await fill(asha, 'Policy number', 'SGI-1'); await fill(asha, 'Cover left', '300000'); await snap(asha, 'policy-form'); await button(asha, 'Save policy').click(); await sees(asha, 'Policy saved'); await snap(asha, 'my-insurance');
+  await tab(neha, 'Insurers'); await sees(neha, 'ICICI Lombard General Insurance'); await snap(neha, 'insurers');
+  await tab(asha, 'Bill'); await sees(asha, 'My insurance'); await button(asha, 'Add policy').click(); await pick(asha, 'ICICI Lombard General Insurance'); await fill(asha, 'Policy number', 'P-1'); await fill(asha, 'Cover left', '300000'); await snap(asha, 'policy-form'); await button(asha, 'Save policy').click(); await sees(asha, 'Policy saved'); await snap(asha, 'my-insurance');
 });
 const [chair, board, meera] = await Promise.all([enter('Raghunath', 1360, 850), enter('Zubeda|^Sudha|^Thomas', 390, 844), enter('Dr Meera', 1024, 768)]);
 await step('chairman approves, reads reports and closes a vote', async () => {
-  await snap(chair, 'chair-today'); await tab(chair, 'Approvals'); await sees(chair, '₹1,85,000'); await snap(chair, 'approvals'); await button(chair, 'Approve ₹1,85,000').click(); await sees(chair, 'Approved'); await chair.getByText('Salaries', { exact: true }).last().waitFor(); await button(chair, 'See each person').click(); await snap(chair, 'chair-salaries'); await tab(chair, 'Approvals'); await button(chair, /^Approve ₹\d\d,\d\d,/).click(); await sees(chair, 'Approved'); await tab(admin, 'Salaries'); await button(admin, 'Mark all as paid').click(); await button(admin, 'Yes, everyone is paid').click(); await sees(admin, /Marked as paid/);
+  await snap(chair, 'chair-today'); await tab(chair, 'Approvals'); await sees(chair, '₹1,85,000'); await snap(chair, 'approvals'); await button(chair, 'Approve ₹1,85,000').click(); await sees(chair, 'Approved'); await chair.getByText('Salaries', { exact: true }).last().waitFor(); await button(chair, 'See each person').click(); await snap(chair, 'chair-salaries'); await tab(chair, 'Approvals'); await button(chair, /^Approve ₹\d{1,2},\d\d,\d{3}$/).click(); await sees(chair, 'Approved'); await tab(admin, 'Salaries'); await button(admin, 'Mark all as paid').click(); await button(admin, 'Yes, everyone is paid').click(); await sees(admin, /Marked as paid/);
   await tab(chair, 'Reports'); await sees(chair, 'Money received'); await snap(chair, 'reports'); await tab(chair, 'Votes'); await button(chair, /^For: Buy/).click(); await sees(chair, /1 for|2 for/); await button(chair, /^Close voting/).click(); await sees(chair, /More than half|Voting closed/); await snap(chair, 'votes');
   await tab(chair, 'People'); await sees(chair, 'Imran Sheikh'); await snap(chair, 'people'); await tab(chair, 'Spending'); await sees(chair, 'Lift maintenance'); await snap(chair, 'spending');
 });
@@ -186,5 +159,4 @@ await step('a patient opens a blood report and an ultrasound', async () => {
   await button(health, /^Open report, Ultrasound/).first().click(); await snap(health, 'scan-report'); await button(health, /open picture 1/).click(); await snap(health, 'scan-large'); await button(health, 'Close picture').click(); await button(health, 'Close').click();
 });
 await step('bad links and reload keep working', async () => { await divya.goto(base + '/bill'); await divya.reload(); await menu(divya, 'Home').waitFor(); });
-assert.deepEqual([...new Set(problems)], []);
-await browser.close(); console.log('All screens passed');
+await finish('All screens');

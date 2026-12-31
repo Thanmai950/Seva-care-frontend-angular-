@@ -7,6 +7,7 @@ import { clinical } from './actions/clinical';
 import { desk } from './actions/desk';
 import { life } from './actions/life';
 import { manage } from './actions/manage';
+import { insurer } from './actions/insurer';
 import { insurance } from './actions/insurance';
 import { lead } from './actions/lead';
 import { notices } from './actions/notices';
@@ -15,5 +16,5 @@ import { reports } from './actions/reports';
 import { setup } from './actions/setup';
 import { work } from './actions/work';
 
-export const actions = { ...account, ...patient, ...clinical, ...desk, ...reports, ...manage, ...insurance, ...setup, ...lead, ...work, ...blood, ...ambulance, ...pay, ...papers, ...life, ...notices };
+export const actions = { ...account, ...patient, ...clinical, ...desk, ...reports, ...manage, ...insurance, ...insurer, ...setup, ...lead, ...work, ...blood, ...ambulance, ...pay, ...papers, ...life, ...notices };
 export type AllActions = typeof actions;

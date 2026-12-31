@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { action, audit, DAY, dayOf, fail, hospitalOf, must, needs, newId, visitFor, zId, zMoney, zPhone, zText, type Ctx, type Role } from '../kernel';
 import { addCharge, advance, billFor, createSteps, finish, FINAL_LIMIT, PREAUTH_LIMIT, start } from '../journey';
 import type { Row } from '../schema';
+import { rupees } from '../format';
 import { createPatient } from './account';
 import { summary } from './clinical';
 import { GROUPS } from '../groups';
@@ -17,6 +18,66 @@ const claimFor = async (ctx: Ctx, id: string) => {
 };
 const moveClaim = (ctx: Ctx, claim: Row, patch: Row, event: string, amount?: number, note?: string) =>
   ctx.db.update('claims', claim.id, { ...patch, log: [...claim.log, { at: ctx.now, event, amount: amount ?? null, note: note ?? null }] });
+
+/** A claim with the stay and the patient it belongs to. */
+export interface OpenClaim { claim: Row; visit: Row; patient: Row }
+// The insurer's four answers. The insurance desk records them by hand, or a connected company gives them itself, by the same rules.
+export async function askAbout(ctx: Ctx, { claim }: OpenClaim, text: string) {
+  if (!['pre_sent', 'final_sent'].includes(claim.stage)) fail('This claim is not with the insurer');
+  return moveClaim(ctx, claim, { query: text }, 'query', undefined, text);
+}
+export async function approve(ctx: Ctx, { claim, visit, patient }: OpenClaim, amount: number, reference: string, note = reference) {
+  if (claim.query) fail('Reply to the insurer’s question first');
+  const final = claim.stage === 'final_sent';
+  if (!final && claim.stage !== 'pre_sent') fail('This claim is not with the insurer');
+  if (amount > (final ? claim.final_asked : claim.asked)) fail('This is more than the amount asked for');
+  if (!final && amount < (claim.pre_ok ?? 0)) fail('The insurer has already approved more than this');
+  await moveClaim(ctx, claim, final ? { stage: 'final_ok', final_ok: amount, clock_at: null, ask: null, ask_kinds: [] } : { stage: 'pre_ok', pre_ok: amount, clock_at: null }, final ? 'final_ok' : 'pre_ok', amount, note);
+  // What this stay used comes off the cover the patient has on file for next time.
+  if (final) { const filed = await ctx.db.get('policies', (await ctx.db.get('policies', claim.policy_id))?.from_id); if (filed) await ctx.db.update('policies', filed.id, { sum_left: Math.max(0, filed.sum_left - amount) }); }
+  await audit(ctx, final ? 'final_approved' : 'preauth_approved', patient.id, `${amount / 100} ${reference}`);
+  await finish(ctx, visit.id, final ? 'insurer' : 'preauth');
+  await advance(ctx, visit.id);
+  return {};
+}
+export async function reject(ctx: Ctx, { claim, visit, patient }: OpenClaim, reason: string) {
+  if (!['pre_sent', 'final_sent'].includes(claim.stage)) fail('This claim is not with the insurer');
+  // When only the request for more is refused, the first approval still stands.
+  if (claim.stage === 'pre_sent' && claim.pre_ok != null) { await moveClaim(ctx, claim, { stage: 'pre_ok', clock_at: null, query: null }, 'more_refused', undefined, reason); await audit(ctx, 'claim_more_refused', patient.id, reason); return {}; }
+  await moveClaim(ctx, claim, { stage: 'rejected', clock_at: null, query: null }, 'rejected', undefined, reason);
+  await audit(ctx, 'claim_rejected', patient.id, reason);
+  await finish(ctx, visit.id, 'preauth');
+  if (visit.locked_at) await finish(ctx, visit.id, 'insurer');
+  await advance(ctx, visit.id);
+  return {};
+}
+/** What reached the bank, and the tax the insurer took at source. Anything else that is missing stays open until it is paid or given up. */
+export async function settle(ctx: Ctx, { claim, patient }: OpenClaim, reference: string, x: { received?: number; tds?: number; note?: string } = {}) {
+  if (claim.stage !== 'final_ok') fail('This claim has no final approval yet');
+  const tds = x.tds ?? 0, received = x.received ?? claim.final_ok - tds, short = claim.final_ok - tds - received;
+  if (short < 0) fail('This is more than the approved amount');
+  if (short > 0 && !x.note) fail('Write why the insurer paid less');
+  await audit(ctx, 'claim_settled', patient.id, `${received / 100} ${reference}`);
+  return moveClaim(ctx, claim, { stage: 'settled', received, tds, short, short_state: short ? 'open' : null }, 'settled', received, [reference, tds && `Tax taken at source ${rupees(tds)}`, short && `Short by ${rupees(short)}: ${x.note}`].filter(Boolean).join('. '));
+}
+
+/** The end of a short payment. */
+export async function payRest(ctx: Ctx, { claim, patient }: OpenClaim, end: 'paid' | 'left', note: string) {
+  if (claim.short_state !== 'open') fail('Nothing is missing on this claim');
+  await audit(ctx, end === 'paid' ? 'claim_short_paid' : 'claim_short_left', patient.id, `${claim.short / 100} ${note}`);
+  return moveClaim(ctx, claim, { short_state: end, ...(end === 'paid' ? { received: claim.received + claim.short } : {}) }, end === 'paid' ? 'short_paid' : 'short_left', claim.short, note);
+}
+/** Approved money that has not arrived, by company and by how long it has been waiting. */
+async function moneyAtInsurers(ctx: Ctx) {
+  const open = [...await ctx.db.find('claims', { stage: 'final_ok' }), ...await ctx.db.find('claims', { short_state: 'open' })], names = new Map((await ctx.db.find('policies', { id: [...new Set(open.map(c => c.policy_id as string))] })).map(p => [p.id, p.insurer as string]));
+  const all = new Map<string, { insurer: string; claims: number; amount: number; /** Up to 15 days, 16 to 30, 31 to 60, and longer. */ ages: number[]; days: number }>();
+  for (const c of open) {
+    const name = names.get(c.policy_id)!, x = all.get(name) ?? { insurer: name, claims: 0, amount: 0, ages: [0, 0, 0, 0], days: 0 }, amount = c.stage === 'final_ok' ? c.final_ok : c.short;
+    const days = Math.floor((ctx.now - ((c.log as Row[]).findLast(e => e.event === 'final_ok')?.at ?? c.created_at)) / DAY);
+    x.claims++; x.amount += amount; x.ages[days <= 15 ? 0 : days <= 30 ? 1 : days <= 60 ? 2 : 3]! += amount; x.days = Math.max(x.days, days); all.set(name, x);
+  }
+  return [...all.values()].sort((a, b) => b.days - a.days || b.amount - a.amount);
+}
 
 const zPatient = z.object({ name: zText(80), phone: zPhone, dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the date of birth'), sex: z.enum(['female', 'male', 'other']), blood: z.enum(['', ...GROUPS]).optional(), allergies: z.array(z.string().trim().toLowerCase().max(40)).max(20), abha: z.string().regex(/^(\d{14})?$/, 'An ABHA number has 14 digits').optional() });
 const zAdmit = z.object({ patientId: zId, bedId: zId, doctorId: zId, reason: zText(200), policy: zPolicy.nullable(), policyId: zId.optional() });
@@ -193,13 +254,14 @@ export const desk = {
   }),
 
   // Insurance
-  'claims.list': action(['insurance'], z.object({}), async ctx => ({
-    now: ctx.now, hospital: (await hospitalOf(ctx)).name as string, claims: await Promise.all([...await ctx.db.find('claims', { stage: ['to_send', 'pre_sent', 'pre_ok', 'final_to_send', 'final_sent', 'final_ok'] }, { order: 'created_at' }), ...await ctx.db.find('claims', { stage: ['settled', 'rejected'] }, { since: ['created_at', ctx.now - 30 * DAY] })].map(async (c): Promise<Row> => {
+  'claims.list': action(['insurance'], z.object({}), async ctx => {
+    const recent = await ctx.db.find('claims', { stage: ['settled', 'rejected'] }, { since: ['created_at', ctx.now - 30 * DAY] }), short = (await ctx.db.find('claims', { short_state: 'open' })).filter(c => !recent.some(r => r.id === c.id));
+    return { now: ctx.now, hospital: (await hospitalOf(ctx)).name as string, money: await moneyAtInsurers(ctx), claims: await Promise.all([...await ctx.db.find('claims', { stage: ['to_send', 'pre_sent', 'pre_ok', 'final_to_send', 'final_sent', 'final_ok'] }, { order: 'created_at' }), ...recent, ...short].map(async (c): Promise<Row> => {
       const v = (await ctx.db.get('visits', c.visit_id))!, { bill, policy } = await billFor(ctx, v);
       const docs = await ctx.db.find('documents', { patient_id: v.patient_id }), company = await ctx.db.get('insurers', policy!.insurer_id), wanted: string[] = company?.papers?.length ? company.papers : BASIC_PAPERS;
-      return { ...c, missing: wanted.filter(k => !docs.some(d => d.kind === k)), wanted, portal: company?.portal ?? null, insurerPhone: company?.phone ?? null, copay: policy!.copay_pct, roomCap: policy!.room_cap, validTo: policy!.valid_to, visit: await summary(ctx, v), insurer: policy!.insurer, tpa: policy!.tpa, policyNo: policy!.policy_no, sumLeft: policy!.sum_left, total: bill.total, expected: bill.expected, confirmed: bill.insurer, docs: docs.map(d => ({ id: d.id, kind: d.kind })) };
-    })),
-  })),
+      return { ...c, missing: wanted.filter(k => !docs.some(d => d.kind === k)), wanted, portal: company?.portal ?? null, connected: (company?.connected ?? null) as string | null, insurerPhone: company?.phone ?? null, copay: policy!.copay_pct, roomCap: policy!.room_cap, validTo: policy!.valid_to, visit: await summary(ctx, v), insurer: policy!.insurer, tpa: policy!.tpa, policyNo: policy!.policy_no, sumLeft: policy!.sum_left, total: bill.total, expected: bill.expected, confirmed: bill.insurer, docs: docs.map(d => ({ id: d.id, kind: d.kind })) };
+    })) };
+  }),
   'claim.send': action(['insurance'], z.object({ id: zId, amount: zMoney }), async (ctx, { id, amount }) => {
     const { claim, visit } = await claimFor(ctx, id);
     if (claim.stage === 'to_send') {
@@ -213,40 +275,14 @@ export const desk = {
     }
     return fail('This claim is already with the insurer');
   }),
-  'claim.query': action(['insurance'], z.object({ id: zId, text: zText(500) }), async (ctx, { id, text }) => {
-    const { claim } = await claimFor(ctx, id);
-    if (!['pre_sent', 'final_sent'].includes(claim.stage)) fail('This claim is not with the insurer');
-    return moveClaim(ctx, claim, { query: text }, 'query', undefined, text);
-  }),
+  'claim.query': action(['insurance'], z.object({ id: zId, text: zText(500) }), async (ctx, { id, text }) => askAbout(ctx, await claimFor(ctx, id), text)),
   'claim.reply': action(['insurance'], z.object({ id: zId, text: zText(500) }), async (ctx, { id, text }) => {
     const { claim } = await claimFor(ctx, id);
     if (!claim.query) fail('There is no open question');
     return moveClaim(ctx, claim, { query: null }, 'reply', undefined, text);
   }),
-  'claim.approve': action(['insurance'], z.object({ id: zId, amount: zMoney, reference: zText(40) }), async (ctx, { id, amount, reference }) => {
-    const { claim, visit, patient } = await claimFor(ctx, id);
-    if (claim.query) fail('Reply to the insurer’s question first');
-    const final = claim.stage === 'final_sent';
-    if (!final && claim.stage !== 'pre_sent') fail('This claim is not with the insurer');
-    if (amount > (final ? claim.final_asked : claim.asked)) fail('This is more than the amount asked for');
-    await moveClaim(ctx, claim, final ? { stage: 'final_ok', final_ok: amount, clock_at: null, ask: null, ask_kinds: [] } : { stage: 'pre_ok', pre_ok: amount, clock_at: null }, final ? 'final_ok' : 'pre_ok', amount, reference);
-    // What this stay used comes off the cover the patient has on file for next time.
-    if (final) { const filed = await ctx.db.get('policies', (await ctx.db.get('policies', claim.policy_id))?.from_id); if (filed) await ctx.db.update('policies', filed.id, { sum_left: Math.max(0, filed.sum_left - amount) }); }
-    await audit(ctx, final ? 'final_approved' : 'preauth_approved', patient.id, `${amount / 100} ${reference}`);
-    await finish(ctx, visit.id, final ? 'insurer' : 'preauth');
-    await advance(ctx, visit.id);
-    return {};
-  }),
-  'claim.reject': action(['insurance'], z.object({ id: zId, reason: zText(300) }), async (ctx, { id, reason }) => {
-    const { claim, visit, patient } = await claimFor(ctx, id);
-    if (!['pre_sent', 'final_sent'].includes(claim.stage)) fail('This claim is not with the insurer');
-    await moveClaim(ctx, claim, { stage: 'rejected', clock_at: null, query: null }, 'rejected', undefined, reason);
-    await audit(ctx, 'claim_rejected', patient.id, reason);
-    await finish(ctx, visit.id, 'preauth');
-    if (visit.locked_at) await finish(ctx, visit.id, 'insurer');
-    await advance(ctx, visit.id);
-    return {};
-  }),
+  'claim.approve': action(['insurance'], z.object({ id: zId, amount: zMoney, reference: zText(40) }), async (ctx, { id, amount, reference }) => approve(ctx, await claimFor(ctx, id), amount, reference)),
+  'claim.reject': action(['insurance'], z.object({ id: zId, reason: zText(300) }), async (ctx, { id, reason }) => reject(ctx, await claimFor(ctx, id), reason)),
   /** Sends the family a request on their phone, instead of a phone call or a walk to the desk. */
   'claim.ask': action(['insurance'], z.object({ id: zId, text: z.string().trim().max(300), kinds: z.array(z.enum(PAPER_KINDS)).max(8) }), async (ctx, { id, text, kinds }) => {
     const { claim } = await claimFor(ctx, id);
@@ -254,10 +290,24 @@ export const desk = {
     if (['settled', 'rejected'].includes(claim.stage)) fail('This claim is finished');
     return moveClaim(ctx, claim, { ask: text || 'Please add these papers', ask_kinds: kinds }, 'asked_family', undefined, text || kinds.map(k => k.replace(/_/g, ' ')).join(', '));
   }),
-  'claim.settle': action(['insurance'], z.object({ id: zId, reference: zText(40) }), async (ctx, { id, reference }) => {
+  'claim.settle': action(['insurance'], z.object({ id: zId, reference: zText(40), received: zMoney.optional(), tds: z.number().int().min(0).max(10_000_000_000).optional(), note: z.string().trim().max(300).optional() }), async (ctx, { id, reference, ...x }) => settle(ctx, await claimFor(ctx, id), reference, x)),
+  /** The treatment costs more than the first approval. The insurer is asked again before the patient goes home, not after. */
+  'claim.more': action(['insurance'], z.object({ id: zId, amount: zMoney, reason: zText(300) }), async (ctx, { id, amount, reason }) => {
     const { claim } = await claimFor(ctx, id);
-    if (claim.stage !== 'final_ok') fail('This claim has no final approval yet');
-    return moveClaim(ctx, claim, { stage: 'settled' }, 'settled', claim.final_ok, reference);
+    if (claim.stage !== 'pre_ok') fail('You can ask for more after the first approval and before the final bill');
+    if (amount <= claim.pre_ok) fail('Enter the new total. It has to be more than the approved amount');
+    return moveClaim(ctx, claim, { stage: 'pre_sent', asked: amount, clock_at: ctx.now, clock_min: PREAUTH_LIMIT, query: null }, 'more_sent', amount, reason);
+  }),
+  /** The insurer has approved and not paid. One reminder a day, kept in the history. */
+  'claim.remind': action(['insurance'], z.object({ id: zId }), async (ctx, { id }) => {
+    const { claim } = await claimFor(ctx, id);
+    if (claim.stage !== 'final_ok' && claim.short_state !== 'open') fail('No money is waiting on this claim');
+    if (claim.reminded_at && dayOf(claim.reminded_at) === dayOf(ctx.now)) fail('A reminder was already sent today');
+    return moveClaim(ctx, claim, { reminded_at: ctx.now }, 'reminded', claim.stage === 'final_ok' ? claim.final_ok : claim.short);
+  }),
+  /** How a short payment ended: the insurer paid the rest, or the hospital gave it up. */
+  'claim.short': action(['insurance'], z.object({ id: zId, end: z.enum(['paid', 'left']), note: zText(300) }), async (ctx, { id, end, note }) => {
+    return payRest(ctx, await claimFor(ctx, id), end, note);
   }),
 
   // Pharmacy. Tests and scans are in reports.ts

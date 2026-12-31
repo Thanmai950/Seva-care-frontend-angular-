@@ -51,6 +51,9 @@ export const routes: Routes = [
       { matcher: withId('bills'), loadComponent: () => import('./features/billing/bills').then(m => m.Bills) },
       { matcher: withId('claims'), loadComponent: () => import('./features/insurance/claims').then(m => m.Claims) },
       { path: 'insurers', loadComponent: () => import('./features/insurance/insurers').then(m => m.Insurers) },
+      // An insurance company, only in the sample hospital
+      { matcher: withId('company'), loadComponent: () => import('./features/insurance/company').then(m => m.Company) },
+      { path: 'payouts', loadComponent: () => import('./features/insurance/company').then(m => m.Payouts) },
       // Leading the hospital
       { path: 'today', loadComponent: () => import('./features/board/overview').then(m => m.Overview) },
       { path: 'reports', loadComponent: () => import('./features/board/reports').then(m => m.Reports) },

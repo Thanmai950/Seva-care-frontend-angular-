@@ -28,7 +28,7 @@ import type { Hat } from '../../core/session';
 export class Account extends View {
   readonly done = output<void>(); protected readonly langs = LANGS; protected readonly product = PRODUCT; protected readonly open = signal<null | 'guide' | 'password' | 'switch'>(null);
   protected readonly secret = computed(() => this.app.me()?.password ? 'Change password' : 'Set a password');
-  protected hatName(h: Hat) { return h.type === 'staff' ? this.roleName[h.role!] : h.type === 'patient' ? 'My own care' : this.t('careOf', { x: h.name ?? '' }); }
+  protected hatName(h: Hat) { return h.type === 'staff' ? h.company ?? this.roleName[h.role!] : h.type === 'patient' ? 'My own care' : this.t('careOf', { x: h.name ?? '' }); }
   protected wear(h: Hat) { this.done.emit(); this.app.wear(h); }
   protected leave() { this.done.emit(); this.app.leave(); }
 }

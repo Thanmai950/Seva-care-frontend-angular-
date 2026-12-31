@@ -14,6 +14,8 @@
       </div>
       @if (d.kind === 'ipd' && !d.locked) {<p class="small muted">The final bill opens after the doctor says it is time to go home. Until then you can pay an advance.</p>}
     </div>
+    @if (d.claim?.stage === 'final_sent') {<sc-notice tone="plain" icon="clock">{{ t('waitFree') }}</sc-notice>}
+    @if (d.claim?.stage === 'rejected' && !desk()) {<sc-section [heading]="t('noHead')"><p class="w5">{{ d.claim!.log.at(-1)?.event === 'rejected' ? d.claim!.log.at(-1)?.note : '' }}</p><p>{{ t('noPay') }}</p><p>{{ t('noWrite') }}</p><p>{{ t('noCall') }}</p><a class="btn plain" href="tel:155255"><sc-icon name="phone" [size]="20" />155255</a></sc-section>}
     @if (desk(); as k) {<sc-bill-desk [data]="d" [visitId]="visitId()" [ready]="k.ready" />}
     @if (d.shares.length) {<sc-section heading="Family shares">@for (x of d.shares; track x.id) {<div class="row between"><p>{{ x.name }}</p><div class="row tight"><p class="num">{{ rupees(x.amount) }}</p><sc-tag [tone]="x.status === 'paid' ? 'good' : 'plain'">{{ x.status === 'paid' ? 'Paid' : 'Waiting' }}</sc-tag></div></div>}</sc-section>}
     @if (d.payments.length) {<sc-section heading="Receipts">@for (p of d.payments; track p.id) {<div class="row between"><div class="grow"><p class="w5">{{ p.payer }}</p><p class="small muted">{{ dayTime(p.at) }}, {{ p.method.toUpperCase() }}, receipt {{ p.receipt }}</p></div><p class="num">{{ rupees(p.amount) }}</p></div>}</sc-section>}

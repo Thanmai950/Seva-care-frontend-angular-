@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Row, Table } from './schema';
 import type { Database, Store } from './store';
 
-export type Role = 'chairman' | 'board' | 'admin' | 'doctor' | 'nurse' | 'reception' | 'billing' | 'insurance' | 'pharmacy' | 'lab' | 'imaging' | 'driver' | 'support';
+export type Role = 'chairman' | 'board' | 'admin' | 'doctor' | 'nurse' | 'reception' | 'billing' | 'insurance' | 'pharmacy' | 'lab' | 'imaging' | 'driver' | 'support' | /** Someone at an insurance company, not on the hospital's staff. */ 'insurer';
 export const ROLES: Role[] = ['chairman', 'board', 'admin', 'doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging', 'driver', 'support'];
 
 /** Things that differ between the server, the tests and the browser preview. */
@@ -99,7 +99,7 @@ export const PARTS = ['wards', 'insurance', 'pharmacy', 'lab', 'theatre', 'blood
 export type Part = typeof PARTS[number];
 export async function hospitalOf(ctx: Ctx): Promise<Row> {
   const [s] = await ctx.db.find('settings');
-  return s ?? { id: null, name: ctx.services.hospital, kind: 'hospital', phone: null, address: null, parts: [...PARTS], departments: [], theatres: [], approve_above: null, done_at: null, lat: null, lng: null, amb_km: 10 };
+  return s ?? { id: null, name: ctx.services.hospital, kind: 'hospital', phone: null, address: null, parts: [...PARTS], departments: [], theatres: [], approve_above: null, done_at: null, pay_rules: null, lat: null, lng: null, amb_km: 10 };
 }
 export const uses = async (ctx: Ctx, part: Part) => ((await hospitalOf(ctx)).parts as string[]).includes(part);
 export const needs = async (ctx: Ctx, part: Part) => { if (!await uses(ctx, part)) fail('This part is switched off for your hospital. An administrator can switch it on in Setup', 'part_off'); };
