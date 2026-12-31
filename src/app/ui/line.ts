@@ -4,7 +4,7 @@ import { Icon, Wait } from './basics';
 import { View } from './view';
 
 export const stepWord = (key: string) => (key === 'care' ? 'careStep' : key);
-const DONE = '#073B3A', NOW = '#FF7A59', LATER = '#E6E2D8';
+const DONE = '#0B4F4A', NOW = '#FF8A6B', LATER = '#DDE4E2';
 
 /**
  * The line on the floor. Finished steps run straight in green, the line turns

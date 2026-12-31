@@ -23,6 +23,8 @@ export const routes: Routes = [
       { path: 'register', loadComponent: () => import('./features/patient/register').then(m => m.Register) },
       // Patients and their attenders
       { path: 'home', loadComponent: () => import('./features/patient/home').then(m => m.Home) },
+      { path: 'book', loadComponent: () => import('./features/patient/book-page').then(m => m.BookPage) },
+      { path: 'profile', loadComponent: () => import('./features/patient/profile').then(m => m.Profile) },
       { path: 'bill', loadComponent: () => import('./features/billing/my-bill').then(m => m.MyBill) },
       { path: 'care', loadComponent: () => import('./features/patient/care').then(m => m.Care) },
       { path: 'life', loadComponent: () => import('./features/life/my-life').then(m => m.MyLife) },

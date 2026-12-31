@@ -1,12 +1,11 @@
 <form #form class="stack" (submit)="$event.preventDefault(); enter()">
-  <h2 class="title desk">Sign in</h2>
+  <div><h2>Sign in to {{ product }}</h2><p class="muted">Appointments, reports, bills and the work of the day</p></div>
   <div class="seg" role="radiogroup" aria-label="How to sign in">@for (w of ways; track w[0]) {<button type="button" role="radio" [attr.aria-checked]="way() === w[0]" (click)="choose(w[0])">{{ w[1] }}</button>}</div>
-  <div class="langs" role="radiogroup" aria-label="The app’s language">@for (l of langs; track l[0]) {<button type="button" role="radio" [attr.lang]="l[0]" [attr.aria-checked]="app.lang() === l[0]" (click)="app.setLang(l[0])">{{ l[1] }}</button>}</div>
   @if (way() === 'record') {
     <p class="muted">For a doctor at any hospital. The patient makes a code in their app, chooses how long it works and sees that you opened it.</p>
     <sc-field label="Code from the patient" [(value)]="record" [upper]="true" [max]="13" /><sc-field label="Your name and hospital" [(value)]="by" [max]="80" hint="The patient will see this" />
   } @else {
-    <div class="has"><sc-field label="Mobile number" [(value)]="phone" keys="tel" auto="tel" prefix="+91" [max]="14" />@if (way() === 'code' && sent()) {<sc-tag class="lime">OTP sent</sc-tag>}</div>
+    <div class="has"><sc-field label="Mobile number" [(value)]="phone" keys="tel" auto="tel" prefix="+91" [max]="14" />@if (way() === 'code' && sent()) {<sc-tag tone="good" class="sent">OTP sent</sc-tag>}</div>
     @if (way() === 'password') {<sc-field label="Password" [(value)]="password" [secret]="true" auto="current-password" [hint]="demo() ? 'Sample hospital: ' + demoPassword : 'No password yet? Sign in with an OTP, then set one in your account'" />}
     @else if (sent()) {<sc-code [label]="'6-digit OTP sent to ' + phone()" [(value)]="code" [hint]="demo() ? 'Sample hospital: the OTP is always ' + demoCode : 'It can take a minute to arrive'" />}
     @else {<p class="hint">{{ demo() ? 'New here? Type your own number to join as a patient. The OTP is always ' + demoCode : 'We will send a 6-digit OTP. A new number becomes a new patient.' }}</p>}

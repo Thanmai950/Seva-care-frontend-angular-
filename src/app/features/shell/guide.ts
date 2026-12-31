@@ -4,7 +4,7 @@ import { UI, View } from '../../ui';
 
 @Component({ selector: 'sc-guide', imports: [UI], template: `<sc-sheet [heading]="t('howItWorks')" (closed)="closed.emit()">
   <ol class="guide">@for (x of lines(); track x) {<li><b>{{ $index + 1 }}</b><p>{{ x }}</p></li>}</ol><button sc [full]="true" (click)="closed.emit()">{{ t('gotIt') }}</button></sc-sheet>`,
-  styles: `li { position: relative; padding: 2px 0 24px 44px; } li::before { content: ''; position: absolute; left: 10px; top: 14px; bottom: -14px; width: 8px; background: var(--sun); } li:last-child::before { display: none; } b { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--sun); display: grid; place-items: center; font-size: var(--small); } li:last-child b { background: var(--brand); color: #fff; }` })
+  styles: `.guide { display: flex; flex-direction: column; gap: 8px; } li { display: flex; align-items: center; gap: 14px; background: var(--floor); border-radius: var(--row); padding: 14px 16px; } b { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--mint); color: var(--brand); display: grid; place-items: center; }` })
 export class Guide extends View { readonly closed = output<void>(); protected readonly lines = computed(() => { const h = this.app.hat(); return h ? guideFor(h, this.t) : []; }); }
 
 /** Offered once for each kind of person on each device, and always there in the account menu. */

@@ -1,33 +1,21 @@
 <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to the page</a>
-<header class="side dark">
-  <div class="row brand"><sc-mark /><div class="grow"><p class="lead w6 white cut">{{ app.info()?.hospital }}</p>@if (app.hat(); as h) {<p class="small soft cut">{{ hatName(h) }}</p>}</div></div>
-  <nav class="big" aria-label="Main">@for (g of groups(); track g.name) {<div>@if (g.name) {<p class="small soft">{{ g.name }}</p>}@for (x of g.tabs; track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" [size]="20" /><span>{{ x.label }}</span></a>}</div>}</nav>
-  <div class="more"><p class="small soft">Account and help</p>
-    <button type="button" (click)="open.set('notices')"><sc-icon name="bell" [size]="18" /><span>{{ t('notices') }}</span>@if (bell.count()) {<b class="num">{{ bell.count() }}</b>}</button>
-    <button type="button" [attr.aria-label]="'Your account, ' + app.me()?.name" (click)="open.set('menu')"><sc-icon name="user" [size]="18" /><span class="cut">{{ app.me()?.name }}</span></button>
-    <button type="button" (click)="open.set('password')"><sc-icon name="lock" [size]="18" /><span>{{ app.me()?.password ? 'Change password' : 'Set a password' }}</span></button>
-    @if (app.hat()) {<button type="button" (click)="open.set('guide')"><sc-icon name="question" [size]="18" /><span>{{ t('howItWorks') }}</span></button>}</div>
+<header class="side" [class.kin]="family()">
+  <div class="row brand"><sc-mark [size]="42" /><div class="grow"><p class="w6 name">{{ app.info()?.hospital }}</p>@if (app.hat(); as h) {<p class="small muted cut">{{ hatName(h) }}</p>}</div></div>
+  <nav class="big" aria-label="Main">@for (g of groups(); track g.name) {<div>@if (g.name) {<p class="small muted">{{ g.name }}</p>}@for (x of g.tabs; track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" [size]="20" /><span>{{ x.label }}</span></a>}</div>}</nav>
+  <div class="more">
+    @if (app.hat()) {<button type="button" (click)="open.set('guide')"><sc-icon name="question" [size]="20" /><span>{{ t('howItWorks') }}</span></button>}
+    @if (!app.waiting().length) {<button type="button" (click)="leave()"><sc-icon name="out" [size]="20" /><span>{{ t('signOut') }}</span></button>}</div>
 </header>
-<main #main id="main" tabindex="-1">
-  <div class="top dark row"><p class="place"><i aria-hidden="true"></i><span class="cut">{{ app.info()?.hospital }}</span></p><span class="grow"></span><sc-bell #bell (open)="open.set('notices')" /><button class="me" type="button" (click)="open.set('menu')"><sc-face [name]="app.me()?.name ?? ''" [size]="44" /><span class="visually-hidden">Your account, {{ app.me()?.name }}</span></button></div>
-  <sc-connection /><sc-first-time (open)="open.set('guide')" /><router-outlet /></main>
-@if (tabs().length > 1) {<nav class="bar dark" aria-label="Main">@for (x of bar(); track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === at() ? 'page' : null"><sc-icon [name]="x.icon" [size]="19" /><span>{{ x.label }}</span></a>}@if (rest().length) {<button type="button" [attr.aria-current]="inRest() || null" (click)="open.set('more')"><sc-icon name="more" [size]="19" /><span>{{ t('more') }}</span></button>}</nav>}
+<div class="body">
+  <div class="top"><sc-mark [size]="36" class="phone" /><p class="w6 phone cut grow">{{ app.info()?.hospital }}</p><p class="word">{{ product }}</p>@if (!family() && app.hat()) {<sc-find class="wide" />}<span class="grow wide"></span>
+    <sc-bell #bell (open)="open.set('notices')" /><button class="me" [class.kin]="family()" type="button" (click)="account()"><span class="visually-hidden">Your account, {{ app.me()?.name }}</span><sc-face aria-hidden="true" [name]="app.me()?.name ?? ''" [size]="40" /><span aria-hidden="true" class="wide who"><span class="w6 cut">{{ app.me()?.name }}</span>@if (app.hat(); as h) {<span class="small muted cut">{{ hatName(h) }}</span>}</span></button></div>
+  <main #main id="main" tabindex="-1"><sc-connection /><sc-first-time (open)="open.set('guide')" /><router-outlet /></main>
+</div>
+@if (tabs().length > 1) {<nav class="bar" aria-label="Main">@for (x of bar(); track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === barAt() ? 'page' : null"><sc-icon [name]="x.icon" [size]="21" /><span>{{ x.label }}</span></a>}@if (rest().length) {<button type="button" [attr.aria-current]="inRest() || null" (click)="open.set('more')"><sc-icon name="more" [size]="21" /><span>{{ t('more') }}</span></button>}</nav>}
 
 @switch (open()) {
-  @case ('more') {<sc-sheet [heading]="t('more')" (closed)="open.set(null)"><div class="list">@for (x of rest(); track x.key) {<a [routerLink]="'/' + x.key" (click)="open.set(null)"><sc-icon [name]="x.icon" /><span class="w5">{{ x.label }}</span></a>}</div></sc-sheet>}
+  @case ('more') {<sc-sheet [heading]="t('more')" (closed)="open.set(null)"><div class="list">@for (x of rest(); track x.key) {<a [routerLink]="'/' + x.key" (click)="open.set(null)"><sc-tile [icon]="x.icon" /><span class="w6 grow">{{ x.label }}</span><sc-icon name="right" [size]="18" /></a>}</div></sc-sheet>}
   @case ('guide') {<sc-guide (closed)="open.set(null)" />}
   @case ('notices') {<sc-notices (closed)="open.set(null)" />}
-  @case ('password') {<sc-sheet [heading]="app.me()?.password ? 'Change password' : 'Set a password'" (closed)="open.set(null)"><sc-password (done)="open.set(null)" /></sc-sheet>}
-  @case ('menu') {
-    <sc-sheet [heading]="app.me()?.name ?? ''" (closed)="open.set(null)">
-      @if (app.hats().length > 1) {<div class="stack tight"><p class="small w5 muted">Use the app as</p>@for (h of app.hats(); track h.key) {<button [sc]="h.key === app.hat()?.key ? 'main' : 'plain'" [full]="true" (click)="wear(h)">{{ hatName(h) }}</button>}</div>}
-      <sc-pick [label]="t('language')" [options]="langs" [value]="app.lang()" (valueChange)="app.setLang($event)" />
-      @if (app.hat()?.type === 'staff') {<p class="small muted">Tasks and the journey are translated. Desk screens are in English.</p>}
-      <sc-toggle [label]="t('biggerText')" [value]="app.big()" (valueChange)="app.setBig($event)" />
-      @if (app.hat()) {<button sc="plain" icon="help" [full]="true" (click)="open.set('guide')">{{ t('howItWorks') }}</button>}
-      <button sc="plain" icon="lock" [full]="true" (click)="open.set('password')">{{ app.me()?.password ? 'Change password' : 'Set a password' }}</button>
-      @if (app.waiting().length) {<sc-sure kind="plain" icon="out" [full]="true" [label]="t('signOut')" [sure]="'Sign out and lose ' + app.waiting().length + ' not sent'" (done)="leave()" />} @else {<button sc="plain" icon="out" [full]="true" (click)="leave()">{{ t('signOut') }}</button>}
-      <p class="small faint">{{ product }}</p>
-    </sc-sheet>
-  }
+  @case ('menu') {<sc-sheet [heading]="app.me()?.name ?? ''" (closed)="open.set(null)"><sc-account (done)="open.set(null)" /></sc-sheet>}
 }

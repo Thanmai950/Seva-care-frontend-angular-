@@ -1,7 +1,6 @@
 import { Component, computed, ElementRef, inject, model, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DEMO_CODE, DEMO_PASSWORD } from '@server/brand';
-import { LANGS } from '@server/words';
+import { DEMO_CODE, DEMO_PASSWORD, PRODUCT } from '@server/brand';
 import type { Out } from '../../core/api';
 import { doer, load } from '../../core/load';
 import { UI, View } from '../../ui';
@@ -15,7 +14,7 @@ const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family',
 @Component({ selector: 'sc-sign-form', imports: [UI], templateUrl: './sign-form.html', styleUrl: './sign-form.css' })
 export class SignForm extends View {
   private readonly asked = inject(ActivatedRoute).snapshot.queryParamMap; private readonly router = inject(Router);
-  protected readonly do = doer(); protected readonly langs = LANGS; protected readonly ways: [Way, string][] = [['code', 'Mobile OTP'], ['password', 'Password'], ['record', 'Record code']];
+  protected readonly do = doer(); protected readonly product = PRODUCT; protected readonly ways: [Way, string][] = [['code', 'Mobile OTP'], ['password', 'Password'], ['record', 'Record code']];
   readonly way = model<Way>(this.asked.get('way') === 'password' ? 'password' : 'code');
   protected readonly phone = signal(''); protected readonly code = signal(''); protected readonly password = signal(''); protected readonly sent = signal(false); protected readonly picking = signal(false); protected readonly record = signal(''); protected readonly by = signal('');
   protected readonly demo = computed(() => !!this.app.info()?.demo); protected readonly demoCode = DEMO_CODE; protected readonly demoPassword = DEMO_PASSWORD;

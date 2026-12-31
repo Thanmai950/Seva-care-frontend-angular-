@@ -24,9 +24,10 @@ export async function hatsOf(ctx: Ctx) {
 }
 
 export const account = {
-  'public.info': action('public', z.object({}), async ctx => { const h = await hospitalOf(ctx); return {
+  'public.info': action('public', z.object({}), async ctx => { const h = await hospitalOf(ctx); const usual = (await ctx.db.get('tariff', 'consult'))?.price ?? 0;
+    return {
     hospital: h.name as string, kind: h.kind as string, phone: h.phone as string | null, address: h.address as string | null, parts: h.parts as string[], ready: !!h.done_at, demo: ctx.services.demo, payments: ctx.services.payments?.mode ?? null,
-    doctors: (await ctx.db.find('users', { role: 'doctor', active: true }, { order: 'name' })).filter(d => d.days?.length !== 0).map(d => ({ id: d.id, name: d.name, title: d.title, dept: d.dept, fee: d.fee, days: d.days as number[] | null, from: d.from_time, to: d.to_time })),
+    doctors: (await ctx.db.find('users', { role: 'doctor', active: true }, { order: 'name' })).filter(d => d.days?.length !== 0).map(d => ({ id: d.id, name: d.name, title: d.title, dept: d.dept, fee: (d.fee ?? usual) as number, days: d.days as number[] | null, from: d.from_time, to: d.to_time })),
     rooms: !h.parts.includes('wards') ? [] : Object.values((await ctx.db.find('beds', { status: ['free', 'occupied', 'cleaning'] })).reduce<Record<string, Row>>((m, b) => {
       const r = (m[b.category] ??= { category: b.category, rate: b.rate, total: 0, free: 0 }); r.total++; if (b.status === 'free') r.free++; return m;
     }, {})),

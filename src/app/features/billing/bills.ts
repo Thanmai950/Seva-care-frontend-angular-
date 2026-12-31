@@ -10,7 +10,8 @@ import { Waiting } from './waiting';
 
 /** All open bills. The ones that wait for the billing desk come first. */
 @Component({ selector: 'sc-bills', imports: [UI, BillView, RouterLink, Waiting], template: `
-  @if (id(); as open) {<sc-bill-view [visitId]="open" [back]="true" [desk]="{ ready: ready() }" (goBack)="app.go('bills')" />} @else {<sc-page heading="Left to collect" [deep]="true" [big]="got.data() ? short(owed()) : ''" [sub]="(got.data()?.length ?? 0) + ' open bills'">@if (got.data(); as all) {
+  @if (id(); as open) {<sc-bill-view [visitId]="open" [back]="true" [desk]="{ ready: ready() }" (goBack)="app.go('bills')" />} @else {<sc-page heading="Bills" [sub]="app.info()?.hospital">@if (got.data(); as all) {
+    <div class="stats"><sc-stat [lit]="true" label="Left to collect" icon="wallet" [value]="short(owed())" /><sc-stat label="Open bills" icon="bill" [value]="all.length - closed()" /><sc-stat label="For you now" icon="tasks" [value]="yours()" [note]="yours() ? 'At the top of the list' : 'Nothing waiting'" [tone]="yours() ? 'bad' : 'good'" /><sc-stat label="Advances held" icon="check" [value]="short(held())" /></div>
     @if (all.length > 6) {<sc-search [(value)]="q" label="Find a bill" hint="Name, bed or hospital number" />}
     <div class="list">@for (v of list(); track v.id) {<a class="line-up" [routerLink]="['/bills', v.id]"><span class="who row"><sc-face [name]="v.patient.name" [size]="42" /><span class="grow"><span class="w6 block">{{ v.patient.name }}</span><span class="small muted">{{ v.bed ? v.bed.number : 'Token ' + v.token }}, {{ v.patient.uhid }}</span></span></span>
       <span class="state">@if (v.ended) {<sc-tag tone="good" icon="check">Paid and closed</sc-tag>} @else {<sc-waiting [for]="v.waiting" />}</span>
@@ -20,6 +21,7 @@ import { Waiting } from './waiting';
 export class Bills extends View {
   readonly id = input<string>(); protected readonly got = load('bills.list'); protected readonly q = signal('');
   protected readonly short = short; protected readonly owed = computed(() => (this.got.data() ?? []).reduce((n, v) => n + Math.max(0, v.due), 0));
+  protected readonly held = computed(() => (this.got.data() ?? []).reduce((n, v) => n + Math.max(0, -v.due), 0)); protected readonly closed = computed(() => (this.got.data() ?? []).filter(v => v.ended).length); protected readonly yours = computed(() => (this.got.data() ?? []).filter(v => this.rank(v) === 0).length);
   private rank(v: Row) { return v.waiting.some((w: Row) => w.holder === 'billing') ? 0 : v.ended ? 3 : v.locked ? 1 : 2; }
   protected readonly list = computed(() => (this.got.data() ?? []).filter(v => matches(this.q(), v.patient.name, v.patient.uhid, v.bed?.number)).sort((a, b) => this.rank(a) - this.rank(b)));
   protected readonly ready = computed(() => !!this.got.data()?.find(v => v.id === this.id())?.waiting.some((w: Row) => w.key === 'final_bill'));
