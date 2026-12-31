@@ -4,8 +4,12 @@ import { actions } from './index';
 import { FARES } from './actions/ambulance';
 import { SAMPLE_HOSPITAL } from './places';
 import { SAMPLE_PICTURES } from './pictures';
+import { PAY_RULES, workOut } from './salary';
 
-/** Sample hospital. Every person, policy and price here is invented. */
+/**
+ * Sample hospital. Every person, policy and price here is invented. The insurance companies are real ones, so a hospital sees
+ * names it knows, but none of them is connected and nothing here was decided by them. So the sample holds no refusals.
+ */
 const TARIFF: [id: string, label: string, category: string, rupees: number, payable?: boolean, tags?: string[], stock?: number, reorder?: number][] = [
   ['consult', 'Doctor consultation', 'doctor', 600], ['visit_day', 'Doctor ward visit', 'doctor', 900], ['nursing_day', 'Nursing care, one day', 'nursing', 700],
   ['dressing', 'Wound dressing', 'procedure', 450], ['appendix', 'Appendix surgery, keyhole', 'procedure', 48000], ['stone', 'Kidney stone removal', 'procedure', 38000], ['ot_hour', 'Operation theatre, one hour', 'procedure', 9000],
@@ -26,7 +30,7 @@ const STAFF: [key: string, name: string, role: string, title?: string, dept?: st
   ['chairman', 'Raghunath Pai', 'chairman', 'Chairman'], ['board2', 'Zubeda Merchant', 'board', 'Board member'], ['board3', 'Thomas Kurian', 'board', 'Board member'],
 ];
 /** Sample phone numbers that are easy to type, one for every kind of login. The code is always DEMO_CODE. */
-const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3', 'imaging', 'drkiran', 'drleela', 'driver', 'driver2'].map((k, i) => [k, String(9000000001 + i)]));
+const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3', 'imaging', 'drkiran', 'drleela', 'driver', 'driver2', 'insurer', 'insurer2'].map((k, i) => [k, String(9000000001 + i)]));
 const WARDS: [ward: string, prefix: string, category: string, rupees: number, count: number][] = [['General ward', 'G', 'general', 1800, 8], ['Twin sharing', 'T', 'twin', 3500, 6], ['Private rooms', 'P', 'private', 6500, 5], ['Intensive care', 'I', 'icu', 12000, 4]];
 
 export async function seed(store: Store, now: number) {
@@ -49,10 +53,12 @@ export async function seed(store: Store, now: number) {
   for (const s of STAFF) await user(...s);
   // These two sign reports and see no outpatients.
   for (const [who, kind] of [['drkiran', 'scan'], ['drleela', 'lab']]) await store.update('users', ids.get(who)!, { signs: [kind], days: [] });
-  await store.insert('settings', { id: 'hospital', name: 'Rekha Hospital', kind: 'large', phone: '080 4000 0100', address: '14 Lake Road, Bengaluru', parts: [...PARTS], departments: ['Surgery', 'General medicine', 'Children', 'Heart'], theatres: ['Theatre 1', 'Theatre 2'], approve_above: 50000_00, done_at: now - 100 * DAY, ...SAMPLE_HOSPITAL, amb_km: 10 });
+  await store.insert('settings', { id: 'hospital', name: 'Rekha Hospital', kind: 'large', phone: '080 4000 0100', address: '14 Lake Road, Bengaluru', parts: [...PARTS], departments: ['Surgery', 'General medicine', 'Children', 'Heart'], theatres: ['Theatre 1', 'Theatre 2'], approve_above: 50000_00, done_at: now - 100 * DAY, ...SAMPLE_HOSPITAL, amb_km: 10, pay_rules: PAY_RULES });
   for (const [i, [id, label]] of FARES.entries()) await store.insert('tariff', { id, label, category: 'ambulance', price: [800, 1500, 3500, 25][i]! * 100 });
   for (const [number, kind] of [['KA 05 AB 1108', 'icu'], ['KA 05 AB 2204', 'basic'], ['KA 05 MC 3310', 'transport']]) await store.insert('vehicles', { id: newId(), number, kind, created_at: now - 90 * DAY });
-  for (const [name, tpa, papers] of [['Suraksha General Insurance', 'MedAssist TPA', ['insurance_card', 'id_proof', 'doctor_letter']], ['Janata Health Insurance', null, ['insurance_card', 'id_proof']]] as const) await store.insert('insurers', { id: newId(), name, tpa, papers: [...papers], active: true });
+  const firms: Record<string, string> = {}, basic = ['insurance_card', 'id_proof'];
+  for (const [key, name, tpa, papers, connected] of [['star', 'Star Health and Allied Insurance', null, [...basic, 'doctor_letter'], 'sample'], ['hdfc', 'HDFC ERGO General Insurance', null, basic, 'sample'], ['newindia', 'New India Assurance', 'Medi Assist', [...basic, 'employee_card'], null], ['icici', 'ICICI Lombard General Insurance', null, basic, null], ['niva', 'Niva Bupa Health Insurance', null, basic, null], ['care', 'Care Health Insurance', null, basic, null]] as const)
+    firms[key] = (await store.insert('insurers', { id: newId(), name, tpa, papers: [...papers], active: true, connected })).id;
   for (const [id, label, category, rupees, payable = true, tags = [], stock, reorder] of TARIFF) await store.insert('tariff', { id, label, category, price: rupees * 100, payable, tags, stock: stock ?? null, reorder: reorder ?? null, expiry: stock ? dayOf(now + 280 * DAY) : null });
   for (const [part, label, rupees] of [['red', 'Blood, red cells, one bag', 1450], ['whole', 'Whole blood, one bag', 1450], ['plasma', 'Plasma, one bag', 400], ['platelets', 'Platelets, one bag', 400]] as const) await store.insert('tariff', { id: 'blood_' + part, label, category: 'blood', price: rupees * 100 });
   const beds: Record<string, string> = {};
@@ -72,7 +78,7 @@ export async function seed(store: Store, now: number) {
 
   // Suresh: surgery three days ago, insured, in a room above his policy's daily limit, waiting for the insurer.
   const D = 60 * 24;
-  const v = await at(3 * D + 200, 'reception', 'visit.admit', { patientId: suresh, bedId: beds.P02, doctorId: ids.get('drmeera'), reason: 'Acute appendicitis', policy: { insurer: 'Suraksha General Insurance', tpa: 'MedAssist TPA', number: 'SGI-44820917', sumLeft: 500000_00, roomCap: 5000_00, proportionate: true, copay: 10 } });
+  const v = await at(3 * D + 200, 'reception', 'visit.admit', { patientId: suresh, bedId: beds.P02, doctorId: ids.get('drmeera'), reason: 'Acute appendicitis', policy: { insurerId: firms.star, insurer: 'Star Health', number: 'SAMPLE-4482', sumLeft: 500000_00, roomCap: 5000_00, proportionate: true, copay: 10 } });
   await at(3 * D + 199, 'suresh', 'family.save', { patientId: suresh, name: 'Divya Suresh', phone: PHONES.divya, relation: 'Daughter', canMedical: true, canPay: true });
   await at(3 * D + 198, 'suresh', 'family.save', { patientId: suresh, name: 'Arun Suresh', phone: PHONES.arun, relation: 'Son', canMedical: false, canPay: true });
   const [claim] = await store.find('claims', { visit_id: v.id });
@@ -102,7 +108,7 @@ export async function seed(store: Store, now: number) {
 
   // Someone who already went home, so the board has a finished stay to look at.
   const latha = await person('latha', 'Latha Rao', '1971-10-10', 'female', '9845000299', {}, false);
-  const w = await at(5 * D, 'reception', 'visit.admit', { patientId: latha, bedId: beds.T02, doctorId: ids.get('drarjun'), reason: 'Severe dehydration', policy: { insurer: 'Janata Health Insurance', number: 'JH-5470', sumLeft: 200000_00, roomCap: 4000_00, proportionate: true, copay: 10 } });
+  const w = await at(5 * D, 'reception', 'visit.admit', { patientId: latha, bedId: beds.T02, doctorId: ids.get('drarjun'), reason: 'Severe dehydration', policy: { insurerId: firms.star, insurer: 'Star Health', number: 'SAMPLE-5470', sumLeft: 200000_00, roomCap: 4000_00, proportionate: true, copay: 10 } });
   const [lc] = await store.find('claims', { visit_id: w.id });
   await at(5 * D - 20, 'insurance', 'claim.send', { id: lc.id, amount: 15000_00 }); await at(5 * D - 55, 'insurance', 'claim.approve', { id: lc.id, amount: 15000_00, reference: 'PA-6604' });
   await at(5 * D - 60, 'billing', 'charge.add', { visitId: w.id, code: 'nursing_day', qty: 2 }); await at(5 * D - 60, 'billing', 'charge.add', { visitId: w.id, code: 'visit_day', qty: 2 });
@@ -118,7 +124,7 @@ export async function seed(store: Store, now: number) {
     const id = await person('x' + i, name, dob, sex, '98450002' + (10 + i), i === 2 ? { allergies: ['nsaid'] } : {}, false);
     const insured = i === 2 || i === 3 || i === 4;
     const ago = i === 4 ? 25 : (i + 1) * D + 90;
-    const x = await at(ago, 'reception', 'visit.admit', { patientId: id, bedId: beds[bed], doctorId: ids.get(i % 2 ? 'drmeera' : 'drarjun'), reason: ['Pneumonia', 'Hip fracture care', 'Dengue fever', 'Heart failure', 'Kidney stone'][i], policy: insured ? { insurer: ['', '', 'Janata Health Insurance', 'Suraksha General Insurance', 'Janata Health Insurance'][i], number: 'JH-' + (5511 + i), sumLeft: 300000_00, roomCap: i === 2 ? null : 4000_00, proportionate: true, copay: 0 } : null });
+    const x = await at(ago, 'reception', 'visit.admit', { patientId: id, bedId: beds[bed], doctorId: ids.get(i % 2 ? 'drmeera' : 'drarjun'), reason: ['Pneumonia', 'Hip fracture care', 'Dengue fever', 'Heart failure', 'Kidney stone'][i], policy: insured ? { insurerId: firms[['', '', 'hdfc', 'star', 'hdfc'][i]], insurer: 'By id', number: 'SAMPLE-' + (5511 + i), sumLeft: 300000_00, roomCap: i === 2 ? null : 4000_00, proportionate: true, copay: 0 } : null });
     const [c] = await store.find('claims', { visit_id: x.id });
     if (i === 2) { await at(ago - 20, 'insurance', 'claim.send', { id: c.id, amount: 40000_00 }); await at(ago - 60, 'insurance', 'claim.approve', { id: c.id, amount: 40000_00, reference: 'PA-9120' }); }
     if (i === 3) { await at(84, 'insurance', 'claim.send', { id: c.id, amount: 150000_00 }); await at(40, 'insurance', 'claim.query', { id: c.id, text: 'Send the ECG and the first consultation paper' }); }
@@ -157,10 +163,12 @@ export async function seed(store: Store, now: number) {
   await leadership(store, now, ids, at);
   await ambulances(store, now, ids, at, suresh);
   await at(30, 'insurance', 'claim.ask', { id: claim.id, text: 'The insurer wants a photo ID for Suresh before it pays. A clear photo of the Aadhaar card, PAN card or passport is enough.', kinds: ['id_proof'] });
-  const [ja] = await store.find('insurers', { name: 'Janata Health Insurance' });
-  await at(D, 'asha', 'policy.save', { patientId: asha, insurerId: ja.id, insurer: ja.name, tpa: '', number: 'JH-77120', sumLeft: 500000_00, roomCap: 5000_00, proportionate: true, copay: 0, validTo: dayOf(now + 200 * DAY) });
+  await at(D, 'asha', 'policy.save', { patientId: asha, insurerId: firms.newindia, insurer: 'New India', tpa: '', number: 'SAMPLE-7712', sumLeft: 500000_00, roomCap: 5000_00, proportionate: true, copay: 0, validTo: dayOf(now + 200 * DAY) });
   const [stone] = await store.find('visits', { reason: 'Kidney stone' });
   await store.insert('operations', { id: newId(), visit_id: stone.id, patient_id: stone.patient_id, doctor_id: ids.get('drmeera'), theatre: 'Theatre 1', name: 'Kidney stone removal', code: 'stone', start_at: Math.min(Math.ceil((now + 90 * MIN) / (30 * MIN)) * 30 * MIN, Date.parse(dayOf(now) + 'T23:30:00+05:30')), minutes: 75, status: 'planned', checks: ['identity', 'consent'], created_at: now - 20 * MIN });
+
+  // The claims desks of the two companies that answer inside the sample. Added last, because they are not hospital staff.
+  for (const [key, name, firm] of [['insurer', 'Farida Contractor', 'star'], ['insurer2', 'Mohit Bansal', 'hdfc']] as const) await store.update('users', (await user(key, name, 'insurer', 'Claims officer, sample')).id, { insurer_id: firms[firm] });
 
   await lifetimes(store, now, ids.get('reception')!);
   await busyMonths(store, now, ids, beds, person);
@@ -240,16 +248,18 @@ async function busyMonths(store: Store, now: number, ids: Map<string, string>, b
       await pay(v.id, names[k], total, at + 30 * MIN);
     }
     // Someone goes home on two days out of three, after two to five nights.
-    if (ago > 1 && any(3)) {
+    if (ago > 1 && (any(3) || ago === 3)) {
       const k = any(names.length), nights = 2 + any(4), out = start + (11 * 60 + any(240)) * MIN, came = out - nights * DAY, [bed, category, rate] = ([['G06', 'general', 1800], ['T05', 'twin', 3500], ['P04', 'private', 6500], ['G08', 'general', 1800]] as const)[any(4)];
-      const insured = any(5) < 3, operation = any(4) === 0, insurer = insurers[any(insurers.length)]!;
-      const policy = insured ? await store.insert('policies', { id: newId(), patient_id: patients[k], insurer: insurer.name, tpa: insurer.tpa, insurer_id: insurer.id, policy_no: `H-${20100 + ago}`, sum_left: 300000_00, room_cap: 5000_00, created_at: came }) : null;
+      const insured = any(5) < 3 || ago === 3, operation = any(4) === 0, pick = insurers[any(insurers.length)]!, hand = insurers.filter(x => !x.connected), insurer = out + 9 * DAY < now ? pick : hand[k % hand.length]!;
+      const policy = insured ? await store.insert('policies', { id: newId(), patient_id: patients[k], insurer: insurer.name, tpa: insurer.tpa, insurer_id: insurer.id, policy_no: `SAMPLE-${20100 + ago}`, sum_left: 300000_00, room_cap: 5000_00, created_at: came }) : null;
       const v = await store.insert('visits', { id: newId(), patient_id: patients[k], kind: 'ipd', status: 'ended', doctor_id: ids.get(operation ? 'drmeera' : ['drarjun', 'drvikram', 'drfathima'][any(3)]!), bed_id: beds[bed], policy_id: policy?.id ?? null, reason: operation ? 'Planned operation' : ['Dengue fever', 'Pneumonia', 'Chest pain, observation', 'Dehydration'][any(4)], date: dayOf(came), created_at: came, arrived_at: came, started_at: came, locked_at: out - 90 * MIN, ended_at: out });
       await store.insert('stays', { id: newId(), visit_id: v.id, bed_id: beds[bed], category, rate: rate * 100, from_at: came, to_at: out });
       let total = rate * 100 * nights;
       for (const [code, qty] of [['nursing_day', nights], ['visit_day', nights], ['cbc', 2], ['ceft1g', nights * 2], ...(operation ? [['stone', 1], ['ot_hour', 1]] as const : [])] as const) total += await charge(v.id, code, qty, came + 5 * 60 * MIN);
       const covered = insured ? Math.round(total * .8 / 100) * 100 : 0;
-      if (policy) await store.insert('claims', { id: newId(), visit_id: v.id, policy_id: policy.id, stage: 'settled', asked: covered, pre_ok: covered, final_asked: covered, final_ok: covered, log: [{ at: Math.min(out + 9 * DAY, now - 60 * MIN), event: 'settled' }], created_at: came });
+      // Insurers pay about nine days after the approval, and keep back 10% as tax. The newest ones are still on their way.
+      const tds = Math.round(covered / 1000) * 100, here = out + 9 * DAY < now, ref = `APPROVAL-${20100 + ago}`;
+      if (policy) await store.insert('claims', { id: newId(), visit_id: v.id, policy_id: policy.id, stage: here ? 'settled' : 'final_ok', asked: covered, pre_ok: covered, final_asked: covered, final_ok: covered, ...(here ? { received: covered - tds, tds, short: 0 } : {}), log: [{ at: came + 90 * MIN, event: 'pre_sent', amount: covered }, { at: came + 140 * MIN, event: 'pre_ok', amount: covered, note: ref }, { at: out - 240 * MIN, event: 'final_sent', amount: covered }, { at: out - 100 * MIN, event: 'final_ok', amount: covered, note: ref }, ...(here ? [{ at: out + 9 * DAY, event: 'settled', amount: covered - tds, note: `SAMPLE-${30100 + ago}. Tax taken at source ₹${(tds / 100).toLocaleString('en-IN')}` }] : [])], created_at: came });
       await pay(v.id, names[k], total - covered, out - 60 * MIN);
     }
   }
@@ -312,7 +322,8 @@ async function newer(store: Store, now: number, ids: Map<string, string>, at: At
   const before = new Date(Date.parse(dayOf(now).slice(0, 7) + '-15T00:00:00Z') - 30 * DAY).toISOString().slice(0, 7), pay: Record<string, number> = { doctor: 140000, nurse: 34000, admin: 72000, reception: 24000, billing: 28000, insurance: 28000, pharmacy: 30000, lab: 27000, imaging: 29000, driver: 21000, support: 18000 };
   for (const u of await store.find('users')) if (pay[u.role]) {
     await store.update('users', u.id, { pay: pay[u.role] * 100 });
-    await store.insert('payslips', { id: newId(), month: before, user_id: u.id, basic: pay[u.role] * 100, net: pay[u.role] * 100, status: 'paid', paid_at: now - 24 * DAY });
+    const row = { basic: pay[u.role] * 100, unpaid_days: 0, extra: 0, cut: 0 }, { pf, esi, pt, tax, er_pf, er_esi, net } = workOut(PAY_RULES, before, 30, row);
+    await store.insert('payslips', { id: newId(), month: before, user_id: u.id, ...row, pf, esi, pt, tax, er_pf, er_esi, net, status: 'paid', paid_at: now - 24 * DAY, dues_at: now - 17 * DAY });
   }
 }
 
