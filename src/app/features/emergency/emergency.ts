@@ -13,6 +13,7 @@ import { Call108, FirstAid, Near, NEEDS, TripCard, type Need } from './parts';
 @Component({ selector: 'sc-sos', imports: [UI, BookAmbulance, Call108, FirstAid, Near, RouterLink, TripCard], template: `<sc-page [heading]="t('sos')" [sub]="t('sosSub')" [back]="!inside" (goBack)="app.go('')"><sc-call-108 />
   @if (near.data(); as n) {<div class="columns"><div class="stack loose">
     @for (x of soon(); track x.id) {<sc-trip [trip]="x" />}
+    @if (inside && n.fares) {<button type="button" class="card row later" (click)="book.set(true)"><sc-tile icon="calendar" /><span class="grow"><span class="lead w6 block">{{ t('bookLater') }}</span><span class="small muted block">{{ t('bookLaterSub') }}</span></span><sc-icon name="right" [size]="18" /></button>}
     @if (!inside) {<div class="card stack"><p class="lead w6">{{ t('signToSend') }}</p><p class="muted">{{ t('shareNote') }}</p><a class="btn main full" routerLink="/signin"><sc-icon name="ambulance" [size]="20" />{{ t('signToSend') }}</a><button sc="line" icon="pin" [busy]="where.busy()" (click)="where.find()">{{ t('myPlace') }}</button>@if (where.failed()) {<p class="small">{{ t('placeOff') }}</p>}</div>}
     @else if (!urgent()) {<div class="card stack ask">
       <sc-pick [label]="t('whatHappened')" [(value)]="need" [options]="needs()" />
@@ -23,7 +24,6 @@ import { Call108, FirstAid, Near, NEEDS, TripCard, type Need } from './parts';
       @if (n.best || chosen()) {<sc-sure class="full send" icon="ambulance" [full]="true" [label]="chosen() ? t('sendFrom', { x: chosen()!.name }) : t('sendNearest')" [sure]="t('sureSend')" [busy]="do.busy()" [off]="phone().length < 10 || !(where.place() || address().trim())" (done)="send()" />} @else {<sc-notice>{{ t('allOut') }}</sc-notice>}
       <p class="small muted">{{ t('shareNote') }} {{ t('payAfter') }}</p></div>}
     @for (x of ahead(); track x.id) {<sc-trip [trip]="x" />}
-    @if (inside && n.fares) {<button type="button" class="card row later" (click)="book.set(true)"><sc-tile icon="calendar" /><span class="grow"><span class="lead w6 block">{{ t('bookLater') }}</span><span class="small muted block">{{ t('bookLaterSub') }}</span></span><sc-icon name="right" [size]="18" /></button>}
   </div><div class="stack loose">
     @if (urgent(); as u) {<sc-first-aid [need]="u.need ?? 'other'" />}
     <sc-near [near]="n" [choose]="inside && !urgent()" [(value)]="hospital" />
@@ -43,7 +43,7 @@ export class Sos extends View {
   protected readonly needs = computed(() => NEEDS.map(n => [n, this.word('e_' + n)] as [string, string])); protected readonly need = signal<Need | null>(null);
   /** The patients this person is or looks after, and someone else, who may be a stranger on the road. */
   protected readonly people = computed<[string, string][]>(() => { const own = this.app.hats().filter(h => h.patientId).map(h => [h.patientId!, h.type === 'patient' ? this.app.me()?.name ?? h.name : h.name] as [string, string]); return [...new Map(own).entries(), ['', this.t('someoneElse')]]; });
-  protected readonly who = signal(''); protected readonly name = signal(''); protected readonly address = signal(''); protected readonly phone = signal((this.app.me()?.phone ?? '').replace(/^\+?91(?=\d{10}$)/, '')); protected readonly book = signal(false);
+  protected readonly who = signal(''); protected readonly name = signal(''); protected readonly address = signal(''); protected readonly phone = signal((this.app.me()?.phone ?? '').replace(/^\+?91(?=\d{10}$)/, '')); /** Home and the menu can open the booking at once. */ protected readonly book = signal(this.inside && inject(ActivatedRoute).snapshot.queryParamMap.has('book'));
   protected readonly hospital = signal<string | null>(null); protected readonly chosen = computed(() => this.near.data()?.hospitals.find(h => h.id === this.hospital() && h.free) ?? null);
   constructor() { super(); void this.where.quietly(); effect(() => { const p = this.pid(); untracked(() => this.who.set(p ?? '')); }); }
   protected async send() {

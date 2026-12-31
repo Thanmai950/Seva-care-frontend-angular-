@@ -9,7 +9,7 @@ export const GROUPS: Group[] = ['Hospital', 'Money', 'People', 'You'];
 
 /** Words that patients and ward support see are translated. The desks are in English. */
 const TABS = {
-  home: ['t:home', 'home', 'You'], book: ['t:bookVisit', 'calendar', 'You'], emergency: ['t:sos', 'ambulance', 'You'], profile: ['t:profile', 'user', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:records', 'file', 'You'], help: ['t:help', 'question', 'You'], family: ['t:family', 'family', 'You'],
+  home: ['t:home', 'home', 'You'], book: ['t:bookVisit', 'calendar', 'You'], emergency: ['t:ambulance', 'ambulance', 'You'], profile: ['t:profile', 'user', 'You'], bill: ['t:bill', 'bill', 'You'], care: ['t:records', 'file', 'You'], help: ['t:help', 'question', 'You'], family: ['t:family', 'family', 'You'],
   tasks: ['t:tasks', 'tasks', 'Hospital'], ambulance: ['Ambulance', 'ambulance', 'Hospital'], trips: ['t:trips', 'ambulance', 'Hospital'], work: ['t:myWork', 'work', 'You'], patients: ['Patients', 'family', 'Hospital'], beds: ['Beds', 'bed', 'Hospital'], theatre: ['Theatre', 'theatre', 'Hospital'],
   desk: ['Front desk', 'staff', 'Hospital'], bookings: ['Bookings', 'calendar', 'Hospital'], bills: ['Bills', 'bill', 'Money'], claims: ['Claims', 'shield', 'Money'], insurers: ['Insurers', 'staff', 'Money'],
   results: ['Reports', 'file', 'Hospital'], samples: ['Samples', 'lab', 'Hospital'], ranges: ['Test ranges', 'setup', 'Hospital'], orders: ['Medicines', 'pill', 'Hospital'], stock: ['Stock', 'box', 'Hospital'], blood: ['Blood bank', 'blood', 'Hospital'], today: ['Today', 'home', 'Hospital'], reports: ['Reports', 'chart', 'Hospital'], votes: ['Votes', 'vote', 'Hospital'],
