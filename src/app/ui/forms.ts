@@ -1,4 +1,4 @@
-import { Component, computed, input, model, signal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, input, model, signal, viewChild } from '@angular/core';
 import { matches } from '../core/format';
 import { Button, Icon } from './basics';
 import type { IconName } from './icons';
@@ -56,9 +56,12 @@ export class Checks {
 export class Toggle { protected readonly id = nextId(); readonly label = input.required<string>(); readonly hint = input<string>(); readonly value = model.required<boolean>(); }
 
 /** Six boxes for the code from the phone. One real input lies over them, so pasting and filling from the message work. */
-@Component({ selector: 'sc-code', host: { class: 'field' }, template: `<label [for]="id">{{ label() }}</label><div class="six"><input [id]="id" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [value]="value()" [attr.aria-describedby]="hint() ? id + 'h' : null" (input)="typed($any($event.target))" />@for (i of [0, 1, 2, 3, 4, 5]; track i) {<span aria-hidden="true" [class.at]="value().length === i || (i === 5 && value().length === 6)" [class.full]="!!value()[i]">{{ value()[i] }}</span>}</div>@if (hint()) {<p class="hint" [id]="id + 'h'">{{ hint() }}</p>}`,
-  styles: `.six { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } input { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 24px; } span { height: 56px; border-radius: 14px; border: 1px solid #a4aeab; background: var(--floor); display: grid; place-items: center; font-size: 24px; font-weight: 700; } .full { background: #fff; } .at.full { background: var(--good-soft); color: var(--brand); } input:focus ~ .at { border: 2px solid var(--brand); }` })
+@Component({ selector: 'sc-code', host: { class: 'field' }, template: `<label [for]="id">{{ label() }}</label><div class="six"><input #box [id]="id" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [value]="value()" [attr.aria-describedby]="hint() ? id + 'h' : null" (input)="typed($any($event.target))" />@for (i of [0, 1, 2, 3, 4, 5]; track i) {<span aria-hidden="true" [class.at]="value().length === i || (i === 5 && value().length === 6)" [class.full]="!!value()[i]">{{ value()[i] }}</span>}</div>@if (hint()) {<p class="hint" [id]="id + 'h'">{{ hint() }}</p>}`,
+  styles: `.six { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } input { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 24px; } span { height: 50px; border-radius: 12px; border: 1px solid #a4aeab; background: var(--floor); display: grid; place-items: center; font-size: 20px; font-weight: 700; } .full { background: #fff; } .at.full { background: var(--good-soft); color: var(--brand); } input:focus ~ .at { border: 2px solid var(--brand); }` })
 export class Code {
   protected readonly id = nextId(); readonly label = input.required<string>(); readonly value = model.required<string>(); readonly hint = input<string>();
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
+  /** Ready to type in as soon as it appears, unless it is already filled in. */
+  constructor() { afterNextRender(() => { if (!this.value()) this.box().nativeElement.focus({ preventScroll: true }); }); }
   protected typed(box: HTMLInputElement) { box.value = box.value.replace(/\D/g, '').slice(0, 6); this.value.set(box.value); }
 }

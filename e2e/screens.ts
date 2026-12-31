@@ -70,7 +70,7 @@ await step('an ambulance is booked for later, and another hospital sends one', a
 });
 await step('a phone opens on the sign-in; the hospital is one press away', async () => {
   const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' })).newPage(); p.setDefaultTimeout(8000); await p.goto(base); await p.getByRole('textbox', { name: 'Mobile number' }).waitFor(); await snap(p, 'phone-signin');
-  await button(p, /^About /).click(); await sees(p, 'Enter as'); await snap(p, 'phone-about'); await button(p, 'Continue to Sign In').click(); await fill(p, 'Mobile number', '98765 40001'); await button(p, 'Send OTP').click(); const code = p.getByRole('textbox', { name: /OTP sent to/ }); await code.fill('111111'); await button(p, 'Verify & Enter').click(); await sees(p, /code is not right/); await code.fill('123456'); await button(p, 'Verify & Enter').click(); await p.waitForURL(/register/); await snap(p, 'phone-register');
+  await button(p, /^About /).click(); await sees(p, 'Enter as'); await snap(p, 'phone-about'); await button(p, 'Continue to Sign In').click(); await fill(p, 'Mobile number', '98765 40001'); const code = p.getByRole('textbox', { name: /OTP sent to/ }); await code.waitFor(); await code.fill('111111'); await sees(p, /code is not right/); await code.fill('123456'); await p.waitForURL(/register/); await snap(p, 'phone-register');
   await p.reload(); await p.waitForURL(/register/); await p.context().close();
 });
 await step('signing in with a password, and changing it', async () => {

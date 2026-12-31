@@ -12,7 +12,7 @@ import { MyCode } from './my-code';
       @case ('gate') {<h2 class="top-line" aria-live="polite">{{ title() }}</h2><p class="number num code">{{ data().visit!.gate }}</p>}
       @default {<p class="top-line">{{ data().visit?.place || t('nextVisit') }}</p><h2 class="says" aria-live="polite">{{ title() }}</h2>}}</div>
     <button class="icon" type="button" [attr.aria-label]="t('showCode')" (click)="code.set(true)"><sc-icon name="scan" /></button></div>
-  @if (data().visit?.doctor; as x) {<div class="row doc"><sc-face [name]="x.name" [size]="52" /><div class="grow"><p class="lead w6">{{ x.name }}</p><p class="small soft">{{ x.dept }}</p></div></div>}
+  @if (data().visit?.doctor; as x) {<div class="row doc"><sc-face [name]="x.name" [size]="44" /><div class="grow"><p class="lead w6">{{ x.name }}</p><p class="small soft">{{ x.dept }}</p></div></div>}
   @if (line() || at()) {<div class="cut-line" aria-hidden="true"></div>}
   <div class="row between wrap"><p class="w5 grow">{{ line() }}</p>@if (at()) {<p class="small soft nowrap">{{ t('stepOf', { x: at(), y: data().steps.length }) }}</p>}</div>
   @if (at()) {<div class="parts" aria-hidden="true">@for (s of parts(); track s.id) {<i [class]="s.status"></i>}</div>}
@@ -21,7 +21,7 @@ import { MyCode } from './my-code';
     @if (state() === 'none') {<button sc icon="calendar" (click)="app.go('book')">{{ t('bookVisit') }}</button>}</div>
   @if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}
   @if (code()) {<sc-my-code (closed)="code.set(false)" />}`,
-  styles: `:host { display: block; } .top-line { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; color: var(--on-brand); } .number { font-size: 44px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; } .number.code { letter-spacing: .1em; } .says { font-size: 26px; line-height: 1.2; } .doc { padding-top: 16px; } .parts { display: flex; gap: 4px; padding-top: 12px; } .parts i { flex: 1; height: 8px; border-radius: 8px; background: var(--brand-dark); } .parts .done { background: var(--sun); } .parts .active { background: var(--coral); } .acts { padding-top: 16px; } @media (min-width: 900px) { .number { font-size: 56px; } .says { font-size: 32px; } }` })
+  styles: `:host { display: block; } .top-line { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; color: var(--on-brand); } .number { font-size: 38px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; } .number.code { letter-spacing: .1em; } .says { font-size: 22px; line-height: 1.2; } .doc { padding-top: 14px; } .parts { display: flex; gap: 4px; padding-top: 12px; } .parts i { flex: 1; height: 8px; border-radius: 8px; background: var(--brand-dark); } .parts .done { background: var(--sun); } .parts .active { background: var(--coral); } .acts { padding-top: 14px; justify-content: flex-start; } @media (min-width: 900px) { .number { font-size: 48px; } .says { font-size: 27px; } }` })
 export class Now extends View {
   readonly data = input.required<Out<'home'>>();
   protected readonly do = doer(); protected readonly code = signal(false);
