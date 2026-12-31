@@ -9,7 +9,7 @@ import { UI, View } from '../../ui';
 type Person = Out<'demo.people'>[number];
 type Way = 'code' | 'password' | 'record';
 /** The three doors on the first screen, and who uses each one. */
-const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family', ['patient', 'attender']], ['care', 'Doctors, nurses and ward', ['doctor', 'nurse', 'support']], ['desk', 'Desks', ['reception', 'billing', 'insurance', 'pharmacy', 'lab']], ['desk', 'Leading the hospital', ['chairman', 'board', 'admin']]];
+const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family', ['patient', 'attender']], ['care', 'Doctors, nurses and ward', ['doctor', 'nurse', 'support']], ['desk', 'Desks', ['reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging']], ['desk', 'Leading the hospital', ['chairman', 'board', 'admin']]];
 
 /** Everyone signs in here with their mobile number: with a code sent to the phone, or with a password they have set. */
 @Component({ selector: 'sc-sign-form', imports: [UI], templateUrl: './sign-form.html', styleUrl: './sign-form.css' })

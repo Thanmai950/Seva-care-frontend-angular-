@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, HOUR, MIN, must, newId, visitFor, zId, zText, type Ctx, type Role } from '../kernel';
-import { addCharge, advance, finish, start, stepsOf } from '../journey';
+import { addCharge, advance, finish, scanRole, start, stepsOf } from '../journey';
 import type { Row } from '../schema';
 import { GROUPS } from '../groups';
+import { formOf } from '../tests';
 import { latestVitals } from '../vitals';
 
 /** The visit going on right now, so a doctor reading an old one can get back. */
@@ -60,7 +61,7 @@ export const clinical = {
       orders, doses: await ctx.db.find('doses', { visit_id: visitId, dropped: false }, { order: 'due_at' }), past: past.map(v => ({ id: v.id as string, date: v.date as string, kind: v.kind, reason: v.reason })), current: await openNow(ctx, visit),
     };
   }),
-  'catalog': action(['doctor', 'nurse', 'billing'], z.object({}), async ctx => (await ctx.db.find('tariff', { active: true }, { order: 'label' })).map(t => ({ id: t.id, label: t.label, category: t.category, price: t.price, payable: t.payable, stock: t.stock }))),
+  'catalog': action(['doctor', 'nurse', 'billing'], z.object({}), async ctx => (await ctx.db.find('tariff', { active: true }, { order: 'label' })).map(t => ({ id: t.id, label: t.label, category: t.category, price: t.price, payable: t.payable, stock: t.stock, prep: t.category === 'lab' || t.category === 'scan' ? formOf(t).prep : null }))),
 
   'vitals.add': action(CARE, z.object({
     visitId: zId, sys: z.number().int().min(40).max(280).optional(), dia: z.number().int().min(20).max(180).optional(), pulse: z.number().int().min(20).max(260).optional(),
@@ -95,6 +96,7 @@ export const clinical = {
   'order.add': action(['doctor'], z.object({
     visitId: zId, code: zId, dose: z.string().trim().max(60).optional(), times: z.array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)).max(6).optional(),
     days: z.number().int().min(1).max(90).optional(), food: z.enum(['before', 'after', 'any']).optional(), allergyReason: z.string().trim().min(3).max(200).optional(),
+    urgent: z.boolean().optional(), reason: z.string().trim().max(300).optional(),
   }), async (ctx, i) => {
     const { visit, patient } = await openVisit(ctx, i.visitId);
     if (!['admitted', 'arrived', 'with_doctor'].includes(visit.status)) fail('This visit is finishing, so nothing new can be ordered');
@@ -106,7 +108,7 @@ export const clinical = {
     if (!t.active) fail('This is not offered any more');
     // A hospital without its own pharmacy or lab still prescribes. The patient gets it outside, so it is not on the bill.
     const outside = !(await hospitalOf(ctx)).parts.includes(kind === 'medicine' ? 'pharmacy' : 'lab');
-    const order = await ctx.db.insert('orders', { id: newId(), visit_id: visit.id, patient_id: patient.id, kind, code: t.id, name: t.label, status: outside ? 'done' : 'open', done_at: outside ? ctx.now : null, ordered_by: ctx.user!.id, created_at: ctx.now,
+    const order = await ctx.db.insert('orders', { id: newId(), visit_id: visit.id, patient_id: patient.id, kind, code: t.id, name: t.label, status: outside ? 'done' : 'open', done_at: outside ? ctx.now : null, ordered_by: ctx.user!.id, created_at: ctx.now, ...(kind === 'medicine' ? {} : { urgent: !!i.urgent, reason: i.reason || null }),
       details: { ...(outside ? { outside } : {}), ...(kind === 'medicine' ? { dose: i.dose || '1', times: i.times, days: i.days, food: i.food ?? 'any', ...(i.allergyReason ? { allergyReason: i.allergyReason } : {}) } : {}) } });
     if (clash.length) await audit(ctx, 'allergy_override', patient.id, `${t.label}: ${i.allergyReason}`);
     if (kind === 'medicine' && visit.kind === 'ipd') {
@@ -155,7 +157,7 @@ export const clinical = {
     await ctx.db.update('visits', visitId, { status: 'after_doctor', summary: ending(ctx, end) });
     await finish(ctx, visitId, 'consult');
     const orders = await ctx.db.find('orders', { visit_id: visitId, status: ['open', 'taken'] });
-    for (const [key, holder, pos, limit, test] of [['tests', 'lab', 2, 60, (o: Row) => o.kind !== 'medicine'], ['medicines', 'pharmacy', 3, 15, (o: Row) => o.kind === 'medicine']] as const)
+    for (const [key, holder, pos, limit, test] of [['tests', orders.some(o => o.kind === 'lab') || await scanRole(ctx) === 'lab' ? 'lab' : 'imaging', 2, 60, (o: Row) => o.kind !== 'medicine'], ['medicines', 'pharmacy', 3, 15, (o: Row) => o.kind === 'medicine']] as const)
       if (orders.some(test)) await ctx.db.insert('steps', { id: newId(), visit_id: visitId, key, holder, status: 'active', pos, limit_min: limit, started_at: ctx.now });
     await advance(ctx, visitId);
     return {};

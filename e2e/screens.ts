@@ -84,7 +84,7 @@ await step('doctor on a tablet: allergy stop, medicine, test, finish', async () 
   await button(doctor, /T01 Faisal Khan/).click(); await sees(doctor, 'Allergic to nsaid'); await button(doctor, 'Medicine').click(); await button(doctor, /Ibuprofen/).click(); await button(doctor, 'Place order').click(); await sees(doctor, /patient is allergic to nsaid/); await snap(doctor, 'allergy'); await button(doctor, 'Close').click();
 });
 await step('pharmacy and lab finish; reception takes the payment', async () => {
-  await button(pharmacy, 'Given out: Metformin 500 mg for Prakash Iyer').click(); await button(lab, 'Sample taken for Blood sugar, fasting, Prakash Iyer').click(); await button(lab, 'Enter result for Blood sugar, fasting, Prakash Iyer').click(); await fill(lab, 'Result', '142 mg/dL (70 to 100)'); await button(lab, 'Send result').click(); await sees(lab, 'Result sent');
+  await button(pharmacy, 'Given out: Metformin 500 mg for Prakash Iyer').click(); await button(lab, 'Sample taken: Blood sugar, fasting for Prakash Iyer').click(); await sees(lab, 'Write this on the tube'); await button(lab, 'Done').click(); await button(lab, 'Enter values: Blood sugar, fasting for Prakash Iyer').click(); await fill(lab, 'Fasting sugar, mg/dL', '142'); await sees(lab, 'High'); await button(lab, 'Send report').click(); await sees(lab, /^Sent to the doctor/);
   await button(billing, /^Prakash Iyer/).click(); await button(billing, 'Take payment').click(); await button(billing, 'Payment received').click(); await sees(billing, 'Payment recorded'); await snap(billing, 'bill-desk');
 });
 await step('patient asks for water; support sees it', async () => { await tab(asha, 'Help'); await button(asha, 'Water').click(); await sees(asha, /Asked/); await sees(support, 'Asha Menon'); });
@@ -113,7 +113,7 @@ await step('insurance desk asks the family for papers; the policy is saved at ho
 });
 const [chair, board, meera] = await Promise.all([enter('Raghunath', 1360, 850), enter('Zubeda|^Sudha|^Thomas', 390, 844), enter('Dr Meera', 1024, 768)]);
 await step('chairman approves, reads reports and closes a vote', async () => {
-  await snap(chair, 'chair-today'); await tab(chair, 'Approvals'); await sees(chair, '₹1,85,000'); await snap(chair, 'approvals'); await button(chair, 'Approve ₹1,85,000').click(); await sees(chair, 'Approved'); await chair.getByText('Salaries', { exact: true }).last().waitFor(); await button(chair, 'See each person').click(); await snap(chair, 'chair-salaries'); await tab(chair, 'Approvals'); await button(chair, /^Approve ₹8/).click(); await sees(chair, 'Approved'); await tab(admin, 'Salaries'); await button(admin, 'Mark all as paid').click(); await button(admin, 'Yes, everyone is paid').click(); await sees(admin, /Marked as paid/);
+  await snap(chair, 'chair-today'); await tab(chair, 'Approvals'); await sees(chair, '₹1,85,000'); await snap(chair, 'approvals'); await button(chair, 'Approve ₹1,85,000').click(); await sees(chair, 'Approved'); await chair.getByText('Salaries', { exact: true }).last().waitFor(); await button(chair, 'See each person').click(); await snap(chair, 'chair-salaries'); await tab(chair, 'Approvals'); await button(chair, /^Approve ₹\d\d,\d\d,/).click(); await sees(chair, 'Approved'); await tab(admin, 'Salaries'); await button(admin, 'Mark all as paid').click(); await button(admin, 'Yes, everyone is paid').click(); await sees(admin, /Marked as paid/);
   await tab(chair, 'Reports'); await sees(chair, 'Money received'); await snap(chair, 'reports'); await tab(chair, 'Votes'); await button(chair, /^For: Buy/).click(); await sees(chair, /1 for|2 for/); await button(chair, /^Close voting/).click(); await sees(chair, /More than half|Voting closed/); await snap(chair, 'votes');
   await tab(chair, 'People'); await sees(chair, 'Imran Sheikh'); await snap(chair, 'people'); await tab(chair, 'Spending'); await sees(chair, 'Lift maintenance'); await snap(chair, 'spending');
 });
@@ -146,6 +146,22 @@ await step('a nurse keeps working without internet, and it is sent once afterwar
   await net.setOffline(false); await nurse.getByText('Not sent yet').waitFor({ state: 'detached', timeout: 20000 }); await nurse.getByText('Slept well, no pain').first().waitFor(); assert.equal(await nurse.getByText('Slept well, no pain').count(), 1); await sees(nurse, '83');
   await button(nurse, /^Your account/).click(); await nurse.getByRole('switch', { name: 'Larger text' }).click(); await snap(nurse, 'account'); await button(nurse, 'How this works').click(); await snap(nurse, 'guide'); await button(nurse, 'Got it').last().click(); await snap(nurse, 'large-text');
   await button(nurse, /^Your account/).click(); await button(nurse, 'Sign out').click(); await button(nurse, 'Send OTP').waitFor(); assert.equal(await nurse.evaluate(() => Object.keys(localStorage).filter(k => /seen|outbox/.test(k) && !/^\[\]$/.test(localStorage[k])).length), 0);
+});
+await step('a dangerous blood value is stopped once, and an urgent sample goes to the top', async () => {
+  await tab(lab, 'Tests'); await snap(lab, 'tests'); await button(lab, /^Sample taken: Kidney function/).click(); await snap(lab, 'tube'); await button(lab, 'Done').click(); await button(lab, /^Enter values: Kidney function/).click();
+  await fill(lab, 'Creatinine, mg/dL', '1.9'); await fill(lab, 'Potassium, mEq/L', '6.6'); await button(lab, 'Send report').click(); await sees(lab, /This is a dangerous value/); await snap(lab, 'danger'); await button(lab, 'It is correct, send it now').click(); await sees(lab, /^Sent to the doctor/);
+  await tab(lab, 'Test ranges'); await button(lab, /^Complete blood count/).click(); await snap(lab, 'ranges'); await button(lab, 'Close').click();
+});
+await step('an X-ray: a time, the picture, the radiologist signs, the doctor reads', async () => {
+  const room = await enter('Salim', 390, 844); await snap(room, 'scans'); await button(room, /^Give a time: Chest X-ray/).click(); await snap(room, 'scan-time'); await button(room, 'Save the time').click(); await button(room, /^Start: Chest X-ray for Gopal/).click();
+  await room.waitForTimeout(600); if (await room.getByRole('radio', { name: 'No', exact: true }).count()) { await room.getByRole('radio', { name: 'No', exact: true }).click(); await button(room, 'Start').last().click(); }
+  await room.locator('input[type=file]').first().setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: await room.screenshot() }); await button(room, /open picture 1/).waitFor(); await snap(room, 'scan-pictures'); await button(room, 'Send to radiologist').click(); await sees(room, 'Sent to the radiologist'); await room.context().close();
+  const signs = await enter('Dr Kiran', 1360, 850); await button(signs, /^Read and sign: Chest X-ray for Gopal/).click(); await snap(signs, 'sign'); await fill(signs, 'What the scan shows', 'The right lower zone is clearer.'); await fill(signs, 'Conclusion', 'Pneumonia is getting better'); await button(signs, 'Sign the report').click(); await sees(signs, /^Signed/); await signs.context().close();
+  await tab(doctor, 'Reports'); await button(doctor, /^Open report: Chest X-ray for Gopal/).click(); await sees(doctor, 'Pneumonia is getting better'); await snap(doctor, 'report'); await button(doctor, 'I have read it').click(); await sees(doctor, 'Marked as read');
+});
+await step('a patient opens a blood report and an ultrasound', async () => {
+  await tab(health, 'Health'); await button(health, 'Open report, Complete blood count').first().click(); await sees(health, 'White cells'); await snap(health, 'blood-report'); await button(health, 'Close').click();
+  await button(health, /^Open report, Ultrasound/).first().click(); await snap(health, 'scan-report'); await button(health, /open picture 1/).click(); await snap(health, 'scan-large'); await button(health, 'Close picture').click(); await button(health, 'Close').click();
 });
 await step('bad links and reload keep working', async () => { await divya.goto(base + '/bill'); await divya.reload(); await menu(divya, 'Bill').waitFor(); });
 assert.deepEqual([...new Set(problems)], []);

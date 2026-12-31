@@ -22,7 +22,7 @@ async function paper(ctx: Ctx, { visitId, kind }: z.infer<typeof zPaper>) {
     return { ...base, reason: hide ? null : base.reason, patient: hide ? { name: p.name, uhid: p.uhid, allergies: [] } : base.patient, final: !!v.locked_at, bill: { ...bill, lines: bill.lines.map((l: Row) => (hide ? { ...l, label: hidden[l.category] ?? l.label } : l)) }, payments: payments.filter(x => x.status === 'paid').map(x => ({ at: x.paid_at, payer: x.payer, method: x.method, receipt: x.receipt, amount: x.amount })), policy: policy && { insurer: policy.insurer, number: policy.policy_no } };
   }
   const orders = (await ctx.db.find('orders', { visit_id: v.id }, { order: 'created_at' })).filter(o => o.status !== 'cancelled');
-  const tests = orders.filter(o => o.kind !== 'medicine' && o.result).map((o): Row => ({ name: o.name, result: o.result, plain: o.plain, flagged: o.flagged, at: o.done_at }));
+  const tests = orders.filter(o => o.kind !== 'medicine' && o.result && o.status === 'done').map((o): Row => ({ name: o.name, result: o.result, plain: o.plain, flagged: o.flagged, at: o.done_at }));
   if (kind === 'reports') return { ...base, tests };
   return {
     ...base, tests, summary: (v.summary ?? null) as Row | null, medicines: orders.filter(o => o.kind === 'medicine').map((o): Row => ({ name: o.name, ...o.details })), toDo: orders.filter(o => o.kind !== 'medicine' && o.details.outside).map(o => o.name as string),

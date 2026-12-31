@@ -20,6 +20,8 @@ export async function createSteps(ctx: Ctx, visit: Row, insured: boolean) {
   const all = visit.kind === 'opd' ? OPD : IPD;
   for (const [key, holder, limit] of specs) if (key !== 'medicines' || pharmacy) await ctx.db.insert('steps', { id: newId(), visit_id: visit.id, key, holder, status: 'waiting', pos: all.findIndex(s => s[0] === key), limit_min: limit, started_at: null, done_at: null });
 }
+/** A hospital without its own X-ray and scan staff has the lab do both. */
+export const scanRole = async (ctx: Pick<Ctx, 'db'>) => ((await ctx.db.find('users', { role: 'imaging', active: true }, { limit: 1 })).length ? 'imaging' as const : 'lab' as const);
 export const stepsOf = (ctx: Ctx, visitId: string) => ctx.db.find('steps', { visit_id: visitId }, { order: 'pos' });
 export async function stepOf(ctx: Ctx, visitId: string, key: string) { return (await ctx.db.find('steps', { visit_id: visitId, key }))[0] ?? null; }
 
@@ -52,9 +54,10 @@ export async function advance(ctx: Ctx, visitId: string) {
   if (visit.kind === 'opd') {
     let s = await steps();
     if (!isDone(s, 'consult')) return;
+    // Someone does not have to wait in the hospital while a doctor reads the report. It reaches their phone.
     for (const [key, kinds] of [['tests', ['lab', 'scan']], ['medicines', ['medicine']]] as const) {
       const orders = await ctx.db.find('orders', { visit_id: visitId, kind: [...kinds] });
-      if (orders.length && orders.every(o => o.status === 'done' || o.status === 'cancelled')) await finish(ctx, visitId, key);
+      if (orders.length && orders.every(o => ['check', 'done', 'cancelled'].includes(o.status))) await finish(ctx, visitId, key);
     }
     s = await steps();
     if (!isDone(s, 'tests') || !isDone(s, 'medicines')) return;

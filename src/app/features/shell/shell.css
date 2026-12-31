@@ -8,6 +8,8 @@ a, .bar button { text-decoration: none; }
 .bar { position: absolute; z-index: 4; inset: auto 16px calc(16px + env(safe-area-inset-bottom)); display: flex; gap: 2px; background: var(--brand); border-radius: 32px; padding: 5px; box-shadow: 0 10px 24px rgb(7 59 58 / .22); }
 .bar > * { flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--on-brand); border-radius: 26px; padding: 0 4px; text-align: center; }
 .bar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar sc-icon { color: inherit; } .bar [aria-current] { color: var(--brand); background: var(--sun); }
+@media (max-width: 420px) { .bar > * { font-size: 11px; padding: 0; } }
+@media (min-width: 640px) { .bar { inset-inline: 0; margin: 0 auto; width: 560px; } }
 @media (min-width: 900px) {
   .bar, .top { display: none; } main { background: var(--floor); }
   .side { width: 256px; flex: none; background: var(--brand); padding: 20px; display: flex; flex-direction: column; gap: 24px; } .brand .lead { line-height: 1.25; }

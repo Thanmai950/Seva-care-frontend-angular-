@@ -9,7 +9,7 @@ import { PAPER_KINDS, savePolicy, zPolicy } from './insurance';
 import { settlePayment } from './patient';
 
 const BASIC_PAPERS = ['insurance_card', 'id_proof'];
-const openTask = (ctx: Ctx, t: Row) => ctx.db.insert('tasks', { id: newId(), status: 'open', by_id: ctx.user!.id, created_at: ctx.now, limit_min: 15, ...t });
+export const openTask = (ctx: Ctx, t: Row) => ctx.db.insert('tasks', { id: newId(), status: 'open', by_id: ctx.user!.id, created_at: ctx.now, limit_min: 15, ...t });
 
 const claimFor = async (ctx: Ctx, id: string) => {
   const claim = await must(ctx, 'claims', id);
@@ -96,7 +96,7 @@ export const desk = {
     if (!from.unknown || from.id === to.id || to.unknown) fail('Only an emergency record can be joined to a known patient');
     if (from.blood && to.blood && from.blood !== to.blood) fail(`The blood groups differ, ${from.blood} and ${to.blood}. Check that this is the same person`);
     if ((await ctx.db.find('visits', { patient_id: to.id, kind: 'ipd', ended_at: null })).length) fail('That patient is already admitted. Check that this is the same person');
-    for (const t of ['visits', 'orders', 'operations', 'documents', 'tasks', 'policies', 'blood_requests', 'attenders'] as const) for (const r of await ctx.db.find(t, { patient_id: from.id })) await ctx.db.update(t, r.id, { patient_id: to.id });
+    for (const t of ['visits', 'orders', 'pictures', 'operations', 'documents', 'tasks', 'policies', 'blood_requests', 'attenders'] as const) for (const r of await ctx.db.find(t, { patient_id: from.id })) await ctx.db.update(t, r.id, { patient_id: to.id });
     await ctx.db.update('patients', to.id, { blood: to.blood ?? from.blood, allergies: [...new Set([...to.allergies, ...from.allergies])] });
     await ctx.db.update('patients', from.id, { name: `Joined to ${to.uhid}`, joined_to: to.id });
     await audit(ctx, 'patient_joined', to.id, from.uhid);
@@ -260,28 +260,14 @@ export const desk = {
     return moveClaim(ctx, claim, { stage: 'settled' }, 'settled', claim.final_ok, reference);
   }),
 
-  // Pharmacy and lab
+  // Pharmacy. Tests and scans are in reports.ts
   'orders.list': action(['pharmacy', 'lab'], z.object({}), async ctx => {
     const pharm = ctx.user!.role === 'pharmacy', kind = pharm ? 'medicine' : ['lab', 'scan'];
-    const rows = [...await ctx.db.find('orders', { kind, status: ['open', 'taken'] }, { order: 'created_at' }), ...await ctx.db.find('orders', { kind, status: 'done' }, { order: 'done_at', desc: true, limit: 10 })];
+    const rows = [...await ctx.db.find('orders', { kind, status: ['open', 'taken'] }, { order: 'created_at' }), ...await ctx.db.find('orders', { kind, status: ['check', 'done'] }, { order: 'done_at', desc: true, limit: 10 })];
     const steps = pharm ? await ctx.db.find('steps', { key: 'medicines', holder: 'pharmacy', status: 'active' }) : [];
     const returns: Row[] = [];
     for (const s of steps) { const v = (await ctx.db.get('visits', s.visit_id))!; if (v.kind === 'ipd') returns.push({ ...(await summary(ctx, v)), unused: await unused(ctx, v.id) }); }
     return { now: ctx.now, returns, orders: await Promise.all(rows.map(async (o): Promise<Row> => { const { patient, bed, id, kind: k } = await summary(ctx, (await ctx.db.get('visits', o.visit_id))!); return { ...o, patient, bed, visit: { id, kind: k }, need: pharm ? units(o) : 0, stock: pharm ? (await ctx.db.get('tariff', o.code))!.stock : null }; })) };
-  }),
-  'order.take': action(['lab'], z.object({ id: zId }), async (ctx, { id }) => {
-    const o = await must(ctx, 'orders', id);
-    if (o.kind === 'medicine' || o.status !== 'open') fail('This test is already in progress');
-    return ctx.db.update('orders', id, { status: 'taken' });
-  }),
-  'order.result': action(['lab'], z.object({ id: zId, result: zText(1500), plain: z.string().trim().max(500).optional(), flagged: z.boolean() }), async (ctx, i) => {
-    const o = await must(ctx, 'orders', i.id);
-    if (o.kind === 'medicine' || o.status !== 'taken') fail('Collect the sample first');
-    await ctx.db.update('orders', o.id, { status: 'done', done_at: ctx.now, result: i.result, plain: i.plain || null, flagged: i.flagged });
-    await addCharge(ctx, o.visit_id, o.code);
-    if (i.flagged) await openTask(ctx, { patient_id: o.patient_id, visit_id: o.visit_id, kind: 'result_alert', note: o.name, place: 'Lab', role: 'doctor', urgent: true, limit_min: 10 });
-    await advance(ctx, o.visit_id);
-    return {};
   }),
   'order.dispense': action(['pharmacy'], z.object({ id: zId }), async (ctx, { id }) => {
     const o = await must(ctx, 'orders', id);
@@ -318,7 +304,7 @@ export const desk = {
   }),
 
   // Work for people on their feet
-  'tasks.list': action(['doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support'] as Role[], z.object({}), async ctx => {
+  'tasks.list': action(['doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging', 'support'] as Role[], z.object({}), async ctx => {
     const rows = await ctx.db.find('tasks', { role: ctx.user!.role, status: ['open', 'taken'] }, { order: 'created_at' });
     const done = await ctx.db.find('tasks', { taken_by: ctx.user!.id, status: 'done' }, { order: 'done_at', desc: true, limit: 200 });
     return { now: ctx.now, doneToday: done.filter(t => dayOf(t.done_at) === dayOf(ctx.now)).length, tasks: await Promise.all(rows.map(async (t): Promise<Row> => ({ ...t, mine: t.taken_by === ctx.user!.id, takenBy: (await ctx.db.get('users', t.taken_by))?.name ?? null, patient: (await ctx.db.get('patients', t.patient_id))?.name ?? null }))) };

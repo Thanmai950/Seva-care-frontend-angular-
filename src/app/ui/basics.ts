@@ -45,7 +45,7 @@ export class Face { readonly name = input.required<string>(); readonly size = in
 /** An icon in a circle. */
 @Component({ selector: 'sc-tile', imports: [Icon], host: { class: 'tile', 'aria-hidden': 'true', '[class.lit]': 'lit()' }, template: `<sc-icon [name]="icon()" [size]="21" />` })
 export class Tile { readonly icon = input.required<IconName>(); readonly lit = input(false); }
-const DEPT: Record<string, IconName> = { doctor: 'doctor', nurse: 'care', lab: 'lab', pharmacy: 'pill', billing: 'bill', insurance: 'shield', insurer: 'shield', support: 'help', family: 'family', reception: 'staff', admin: 'setup', chairman: 'chart', board: 'vote' };
+const DEPT: Record<string, IconName> = { doctor: 'doctor', nurse: 'care', lab: 'lab', imaging: 'scan', pharmacy: 'pill', billing: 'bill', insurance: 'shield', insurer: 'shield', support: 'help', family: 'family', reception: 'staff', admin: 'setup', chairman: 'chart', board: 'vote' };
 
 /** The shield and cross on lime. */
 @Component({ selector: 'sc-mark', host: { '[style.width.px]': 'size()', '[style.height.px]': 'size()' }, template: `<svg [attr.width]="size() * .56" [attr.height]="size() * .56" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4 5.6v6.1c0 4.9 3.3 8.4 8 9.8 4.7-1.4 8-4.9 8-9.8V5.6Z" stroke="#073B3A" stroke-width="2.4" fill="none" stroke-linejoin="round" /><path d="M12 8v7M8.5 11.5h7" stroke="#073B3A" stroke-width="2.4" stroke-linecap="round" /></svg>`, styles: `:host { display: inline-grid; place-items: center; border-radius: 50%; background: var(--sun); flex: none; }` })

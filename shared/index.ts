@@ -10,8 +10,9 @@ import { insurance } from './actions/insurance';
 import { lead } from './actions/lead';
 import { notices } from './actions/notices';
 import { patient } from './actions/patient';
+import { reports } from './actions/reports';
 import { setup } from './actions/setup';
 import { work } from './actions/work';
 
-export const actions = { ...account, ...patient, ...clinical, ...desk, ...manage, ...insurance, ...setup, ...lead, ...work, ...blood, ...pay, ...papers, ...life, ...notices };
+export const actions = { ...account, ...patient, ...clinical, ...desk, ...reports, ...manage, ...insurance, ...setup, ...lead, ...work, ...blood, ...pay, ...papers, ...life, ...notices };
 export type AllActions = typeof actions;

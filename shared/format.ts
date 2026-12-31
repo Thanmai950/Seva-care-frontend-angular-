@@ -16,7 +16,7 @@ export const whenShort = (ms: number) => (isoDay(ms) === isoDay(Date.now()) ? cl
 export const readingsLine = (i: any) => [i.sys && `BP ${i.sys}/${i.dia ?? '–'}`, i.pulse && `pulse ${i.pulse}`, i.spo2 && `oxygen ${i.spo2}%`, i.temp && `${i.temp} °C`, i.pain != null && `pain ${i.pain}/10`].filter(Boolean).join(', ');
 export const matches = (q: string, ...parts: unknown[]) => { const all = parts.filter(Boolean).join(' ').toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => all.includes(w)); };
 export const roomName: Record<string, string> = { general: 'General ward', twin: 'Twin sharing', private: 'Private room', icu: 'Intensive care', deluxe: 'Deluxe room', nicu: 'Newborn intensive care', maternity: 'Maternity', emergency: 'Emergency', daycare: 'Day care' };
-export const roleName: Record<string, string> = { chairman: 'Chairman', board: 'Board member', admin: 'Administrator', doctor: 'Doctor', nurse: 'Nurse', reception: 'Front desk', billing: 'Billing desk', insurance: 'Insurance desk', pharmacy: 'Pharmacy', lab: 'Lab', support: 'Ward support' };
+export const roleName: Record<string, string> = { chairman: 'Chairman', board: 'Board member', admin: 'Administrator', doctor: 'Doctor', nurse: 'Nurse', reception: 'Front desk', billing: 'Billing desk', insurance: 'Insurance desk', pharmacy: 'Pharmacy', lab: 'Lab', imaging: 'X-ray and scan', support: 'Ward support' };
 /** What someone typed as rupees, in paise. Not a number when it was not an amount. */
 export const toPaise = (x: string) => Math.round(parseFloat(x.replace(/,/g, '')) * 100);
 export const lower = (x: string) => x[0].toLowerCase() + x.slice(1);

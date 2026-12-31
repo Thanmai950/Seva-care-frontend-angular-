@@ -7,7 +7,7 @@ const refOpt = (t: string) => `text references ${t}(id)`;
 const at = 'bigint not null';
 
 export const schema = {
-  users: { id, phone: 'text not null unique', name: 'text not null', role: 'text', title: 'text', dept: 'text', active: 'boolean not null default true', lang: "text not null default 'en'", fee: 'bigint', days: 'jsonb', from_time: 'text', to_time: 'text', slot_min: 'integer', pay: 'bigint', pass_hash: 'text', pass_tries: 'integer not null default 0', pass_wait: 'bigint', created_at: at },
+  users: { id, phone: 'text not null unique', name: 'text not null', role: 'text', title: 'text', dept: 'text', active: 'boolean not null default true', lang: "text not null default 'en'", fee: 'bigint', days: 'jsonb', from_time: 'text', to_time: 'text', slot_min: 'integer', pay: 'bigint', /** Which reports this doctor checks and signs: lab, scan or both. */ signs: "jsonb not null default '[]'", pass_hash: 'text', pass_tries: 'integer not null default 0', pass_wait: 'bigint', created_at: at },
   settings: { id, name: 'text not null', kind: 'text not null', phone: 'text', address: 'text', parts: 'jsonb not null', departments: "jsonb not null default '[]'", theatres: "jsonb not null default '[]'", approve_above: 'bigint', done_at: 'bigint' },
   insurers: { id, name: 'text not null unique', tpa: 'text', portal: 'text', phone: 'text', papers: "jsonb not null default '[]'", active: 'boolean not null default true' },
   otps: { id, phone: 'text not null', code_hash: 'text not null', expires_at: at, attempts: 'integer not null default 0', created_at: at },
@@ -19,7 +19,13 @@ export const schema = {
   visits: { id, patient_id: ref('patients'), kind: 'text not null', status: 'text not null', doctor_id: ref('users'), bed_id: refOpt('beds'), reason: 'text', date: 'text not null', token_no: 'integer', policy_id: refOpt('policies'), created_at: at, arrived_at: 'bigint', started_at: 'bigint', locked_at: 'bigint', ended_at: 'bigint', gate_code: 'text', summary: 'jsonb' },
   stays: { id, visit_id: ref('visits'), bed_id: ref('beds'), category: 'text not null', rate: 'bigint not null', from_at: at, to_at: 'bigint' },
   steps: { id, visit_id: ref('visits'), key: 'text not null', holder: 'text not null', status: 'text not null', pos: 'integer not null', limit_min: 'integer', started_at: 'bigint', done_at: 'bigint' },
-  orders: { id, visit_id: ref('visits'), patient_id: ref('patients'), kind: 'text not null', code: 'text not null', name: 'text not null', details: "jsonb not null default '{}'", status: 'text not null', ordered_by: ref('users'), result: 'text', plain: 'text', flagged: 'boolean not null default false', created_at: at, done_at: 'bigint' },
+  orders: { id, visit_id: ref('visits'), patient_id: ref('patients'), kind: 'text not null', code: 'text not null', name: 'text not null', details: "jsonb not null default '{}'", status: 'text not null', ordered_by: ref('users'), result: 'text', plain: 'text', flagged: 'boolean not null default false', created_at: at, done_at: 'bigint',
+    /** Blood tests and scans only. Statuses: open, taken, check (waiting for a doctor to sign), done, cancelled. */
+    urgent: 'boolean not null default false', reason: 'text', sample_no: 'text', taken_at: 'bigint', taken_by: 'text', plan_at: 'bigint', plan_place: 'text', safety: 'jsonb', vals: 'jsonb', report: 'jsonb', critical: 'boolean not null default false', charged: 'boolean not null default false',
+    entered_at: 'bigint', entered_by: 'text', signed_by: 'text', back: 'text', seen_at: 'bigint', seen_by: 'text', corrected_at: 'bigint', versions: "jsonb not null default '[]'" },
+  /** Pictures of a scan. The picture itself is kept apart, so a list of them stays quick to read. */
+  pictures: { id, order_id: ref('orders'), patient_id: ref('patients'), note: 'text', by_id: ref('users'), active: 'boolean not null default true', created_at: at },
+  picture_data: { id, mime: 'text not null', data: 'text not null' },
   doses: { id, order_id: ref('orders'), visit_id: ref('visits'), due_at: at, given_at: 'bigint', given_by: refOpt('users'), dropped: 'boolean not null default false' },
   vitals: { id, visit_id: ref('visits'), by_id: ref('users'), sys: 'integer', dia: 'integer', pulse: 'integer', spo2: 'integer', temp: 'real', pain: 'integer', created_at: at },
   notes: { id, visit_id: ref('visits'), by_id: ref('users'), text: 'text not null', shared: 'boolean not null', created_at: at },
@@ -31,8 +37,8 @@ export const schema = {
   /** Health events from before this hospital or from other places. What happened here is read from visits and orders. */
   records: { id, patient_id: ref('patients'), day: 'text not null', kind: 'text not null', title: 'text not null', detail: 'text', place: 'text not null', doctor: 'text', document_id: 'text', by_id: ref('users'), active: 'boolean not null default true', sent_by: 'text', flagged: 'boolean not null default false', created_at: at },
   consents: { id, patient_id: ref('patients'), code_hash: 'text not null unique', given_to: 'text not null', until: at, stopped_at: 'bigint', opens: "jsonb not null default '[]'", created_at: at },
-  tasks: { id, patient_id: refOpt('patients'), visit_id: refOpt('visits'), bed_id: refOpt('beds'), kind: 'text not null', note: 'text', place: 'text', role: 'text not null', status: 'text not null', urgent: 'boolean not null default false', by_id: refOpt('users'), taken_by: refOpt('users'), limit_min: 'integer not null', created_at: at, taken_at: 'bigint', done_at: 'bigint' },
-  tariff: { id, label: 'text not null', category: 'text not null', price: 'bigint not null', payable: 'boolean not null default true', tags: "jsonb not null default '[]'", stock: 'integer', reorder: 'integer', expiry: 'text', active: 'boolean not null default true' },
+  tasks: { id, patient_id: refOpt('patients'), visit_id: refOpt('visits'), bed_id: refOpt('beds'), order_id: 'text', kind: 'text not null', note: 'text', place: 'text', role: 'text not null', status: 'text not null', urgent: 'boolean not null default false', by_id: refOpt('users'), taken_by: refOpt('users'), limit_min: 'integer not null', created_at: at, taken_at: 'bigint', done_at: 'bigint' },
+  tariff: { id, label: 'text not null', category: 'text not null', price: 'bigint not null', payable: 'boolean not null default true', tags: "jsonb not null default '[]'", stock: 'integer', reorder: 'integer', expiry: 'text', active: 'boolean not null default true', form: 'jsonb' },
   shifts: { id, user_id: ref('users'), day: 'text not null', shift: 'text not null', area: 'text' },
   leaves: { id, user_id: ref('users'), from_day: 'text not null', to_day: 'text not null', reason: 'text', status: 'text not null', by_id: refOpt('users'), created_at: at },
   duty: { id, user_id: ref('users'), in_at: at, out_at: 'bigint' },
@@ -70,6 +76,9 @@ export const indexes = [
   `create index if not exists policies_patient on policies(patient_id)`,
   `create unique index if not exists one_step on steps(visit_id, key)`,
   ...(['orders', 'doses', 'vitals', 'notes', 'charges', 'payments', 'shares', 'stays'] as const).map(t => `create index if not exists ${t}_visit on ${t}(visit_id)`),
+  `create index if not exists orders_status on orders(kind, status)`,
+  `create index if not exists orders_patient on orders(patient_id)`,
+  `create index if not exists pictures_order on pictures(order_id)`,
   `create index if not exists visits_patient on visits(patient_id)`,
   `create index if not exists attenders_phone on attenders(phone)`,
   `create index if not exists attenders_patient on attenders(patient_id)`,

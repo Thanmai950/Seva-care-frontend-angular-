@@ -44,6 +44,9 @@ Everyone in the sample hospital is invented. Sign in with a number below and the
 | Doctor, heart | Dr Vikram Shetty | 90000 00018 |
 | Board member | Zubeda Merchant | 90000 00019 |
 | Board member | Thomas Kurian | 90000 00020 |
+| X-ray and scan room | Salim Pasha | 90000 00021 |
+| Radiologist, signs X-ray and scan reports | Dr Kiran Joshi | 90000 00022 |
+| Pathologist, signs blood reports | Dr Leela Thomas | 90000 00023 |
 
 Any other number signs in as a new patient.
 

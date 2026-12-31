@@ -4,7 +4,7 @@ import type { Row } from '../schema';
 import { SAMPLE_CODE } from '../others';
 
 export const LIFE_KINDS = ['birth', 'vaccine', 'visit', 'stay', 'operation', 'test', 'medicine', 'paper'] as const;
-export interface LifeItem { id: string; day: string; kind: typeof LIFE_KINDS[number]; title: string; detail: string | null; place: string; here: boolean; doctor: string | null; visitId: string | null; photoId: string | null; flagged: boolean; mine: boolean; sentBy: string | null }
+export interface LifeItem { id: string; day: string; kind: typeof LIFE_KINDS[number]; title: string; detail: string | null; place: string; here: boolean; doctor: string | null; visitId: string | null; photoId: string | null; flagged: boolean; mine: boolean; sentBy: string | null; scan?: boolean }
 
 /** One person's health from birth to today: what this hospital did, and what they added from anywhere else. */
 export async function lifeOf(ctx: Ctx, p: Row): Promise<LifeItem[]> {
@@ -15,7 +15,7 @@ export async function lifeOf(ctx: Ctx, p: Row): Promise<LifeItem[]> {
   const visits = (await ctx.db.find('visits', { patient_id: p.id })).filter(v => v.status !== 'cancelled' && v.arrived_at), ids = visits.map(v => v.id);
   for (const v of visits) out.push({ ...none, id: v.id, day: dayOf(v.arrived_at), kind: v.kind === 'ipd' ? 'stay' : 'visit', title: v.reason ?? (v.kind === 'ipd' ? 'Hospital stay' : 'Doctor visit'), detail: v.summary?.diagnosis ?? null, place: here, here: true, doctor: await doctor(v.doctor_id), visitId: v.id });
   if (ids.length) {
-    for (const o of await ctx.db.find('orders', { visit_id: ids, status: 'done' })) if (o.kind !== 'medicine' && o.result) out.push({ ...none, id: o.id, day: dayOf(o.done_at), kind: 'test', title: o.name, detail: o.plain || o.result, place: here, here: true, doctor: await doctor(o.ordered_by), visitId: o.visit_id, flagged: o.flagged });
+    for (const o of await ctx.db.find('orders', { visit_id: ids, status: 'done' })) if (o.kind !== 'medicine' && o.result) out.push({ ...none, id: o.id, day: dayOf(o.done_at), kind: 'test', title: o.name, detail: o.plain || o.result, place: here, here: true, doctor: await doctor(o.ordered_by), visitId: o.visit_id, flagged: o.flagged, scan: o.kind === 'scan' });
     for (const o of await ctx.db.find('operations', { visit_id: ids, status: 'done' })) out.push({ ...none, id: o.id, day: dayOf(o.began_at ?? o.start_at), kind: 'operation', title: o.name, detail: null, place: here, here: true, doctor: await doctor(o.doctor_id), visitId: o.visit_id });
   }
   const rank = (k: string) => (k === 'birth' ? 0 : k === 'visit' || k === 'stay' ? 2 : 1);

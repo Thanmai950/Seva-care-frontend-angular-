@@ -3,6 +3,7 @@ import { projectRoom, ROOM_LINKED } from '../bill';
 import { accessTo, action, audit, DAY, dayOf, fail, hospitalOf, MIN, must, newId, patientFor, visitFor, zId, zMoney, zText, type Ctx } from '../kernel';
 import { advance, billFor, createSteps, start, stepsOf } from '../journey';
 import type { Row } from '../schema';
+import { formOf } from '../tests';
 import { answerAsk, PAPER_KINDS } from './insurance';
 import { dayState } from './work';
 
@@ -26,6 +27,18 @@ export async function queueAhead(ctx: Ctx, visit: Row) {
 const place = async (ctx: Ctx, v: Row | null) => { const b = await ctx.db.get('beds', v?.bed_id); return b ? `${b.ward}, ${b.number}` : null; };
 const doctorName = async (ctx: Ctx, id: string) => { const d = await ctx.db.get('users', id); return d ? { name: d.name, title: d.title, dept: d.dept } : null; };
 
+/** How far a test or scan is. The result itself appears only once it is signed. */
+async function stageOf(ctx: Ctx, o: Row) {
+  const done = o.status === 'done', form = formOf(await ctx.db.get('tariff', o.code));
+  return { id: o.id as string, name: o.name as string, kind: o.kind as string, outside: !!o.details.outside, status: o.status as string, stage: ['open', 'taken', 'check', 'done'].indexOf(o.status), result: done ? o.result as string | null : null, plain: done ? o.plain as string | null : null, flagged: done && !!o.flagged, critical: done && !!o.critical,
+    prep: o.status === 'open' ? form.prep : 'none', askPregnant: o.status === 'open' && o.kind === 'scan' && form.machine !== 'ecg', planAt: o.status === 'open' ? o.plan_at as number | null : null, planPlace: o.plan_place as string | null, again: o.status === 'open' ? o.back as string | null : null, at: (o.done_at ?? o.created_at) as number };
+}
+/** What is being done now, and reports from the last day. */
+async function testsNow(ctx: Ctx, patientId: string) {
+  const mine = (await ctx.db.find('orders', { patient_id: patientId, kind: ['lab', 'scan'] }, { order: 'created_at', desc: true, since: ['created_at', ctx.now - 60 * DAY] })).filter(o => !o.details.outside && (['open', 'taken', 'check'].includes(o.status) || (o.status === 'done' && o.done_at > ctx.now - DAY)));
+  return Promise.all(mine.slice(0, 6).map(o => stageOf(ctx, o)));
+}
+
 export const patient = {
   'home': action('user', z.object({ patientId: zId }), async (ctx, { patientId }) => {
     const { patient: p, access } = await patientFor(ctx, patientId, 'family');
@@ -45,6 +58,7 @@ export const patient = {
       claim: claim && access.bill ? { id: claim.id, stage: claim.stage, query: claim.query, ask: claim.ask, askKinds: claim.ask_kinds as string[] } : null,
       note: access.medical && notes[0] ? { text: notes[0].text, at: notes[0].created_at, by: (await doctorName(ctx, notes[0].by_id))?.name } : null,
       tasks: visit ? (await ctx.db.find('tasks', { patient_id: patientId, visit_id: visit.id }, { order: 'created_at', desc: true, limit: 6 })).filter(t => HELP[t.kind] && (t.status !== 'done' || ctx.now - t.done_at < 30 * MIN)) : [],
+      tests: access.medical ? await testsNow(ctx, patientId) : [],
       upcoming: await Promise.all(upcoming.map(async v => ({ id: v.id, date: v.date, token: v.token_no, doctor: await doctorName(ctx, v.doctor_id) }))),
     };
   }),
@@ -99,7 +113,7 @@ export const patient = {
         const mine = doses.filter(d => d.order_id === o.id);
         return { id: o.id, name: o.name, details: o.details, next: mine.find(d => !d.given_at)?.due_at ?? null, given: mine.filter(d => d.given_at).length, total: mine.length };
       }),
-      reports: orders.filter(o => o.kind !== 'medicine' && o.status !== 'cancelled').map(o => ({ id: o.id, name: o.name, outside: !!o.details.outside, status: o.status, result: o.result, plain: o.plain, flagged: o.flagged, at: o.done_at ?? o.created_at })),
+      reports: await Promise.all(orders.filter(o => o.kind !== 'medicine' && o.status !== 'cancelled').map(o => stageOf(ctx, o))),
       vitals: v ? await ctx.db.find('vitals', { visit_id: v.id }, { order: 'created_at', desc: true, limit: 8 }) : [],
       notes: v ? await Promise.all((await ctx.db.find('notes', { visit_id: v.id, shared: true }, { order: 'created_at', desc: true })).map(async n => ({ id: n.id, text: n.text, at: n.created_at, by: (await doctorName(ctx, n.by_id))?.name }))) : [],
       visits: await Promise.all(visits.filter(x => x.ended_at && x.status !== 'cancelled').map(async x => ({ id: x.id, kind: x.kind, date: x.date, reason: x.reason, doctor: await doctorName(ctx, x.doctor_id) }))),

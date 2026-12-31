@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { action, DAY, must, newId, zId } from '../kernel';
+import { action, DAY, dayOf, must, newId, zId } from '../kernel';
 import type { Row } from '../schema';
 import { translate, words, type Lang, type Word } from '../words';
 
@@ -7,7 +7,7 @@ const IN: Record<Lang, string> = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN', te: 't
 const day = (l: Lang, d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T06:00:00Z').toLocaleDateString(IN[l], { ...o, timeZone: 'Asia/Kolkata' });
 /** The sentence for one person, in their own language. Used by the list in the app and by the push message. */
 export function sentence(n: Row, lang: Lang): { title: string; body: string } {
-  const v = n.vars ?? {}, x = v.day ? day(lang, v.day, { weekday: 'short', day: 'numeric', month: 'short' }) : v.month ? day(lang, v.month + '-01', { month: 'long', year: 'numeric' }) : v.x ?? '';
+  const v = n.vars ?? {}, x = v.at ? `${day(lang, dayOf(v.at), { day: 'numeric', month: 'short' })}, ${new Date(v.at).toLocaleTimeString(IN[lang], { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : v.day ? day(lang, v.day, { weekday: 'short', day: 'numeric', month: 'short' }) : v.month ? day(lang, v.month + '-01', { month: 'long', year: 'numeric' }) : v.x ?? '';
   return { title: translate(lang, n.word as Word, { x, t: v.kind && v.kind in words ? translate(lang, v.kind as Word) : v.kind ?? '' }), body: v.place ?? '' };
 }
 

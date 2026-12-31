@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { Row, Table } from './schema';
 import type { Database, Store } from './store';
 
-export type Role = 'chairman' | 'board' | 'admin' | 'doctor' | 'nurse' | 'reception' | 'billing' | 'insurance' | 'pharmacy' | 'lab' | 'support';
-export const ROLES: Role[] = ['chairman', 'board', 'admin', 'doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support'];
+export type Role = 'chairman' | 'board' | 'admin' | 'doctor' | 'nurse' | 'reception' | 'billing' | 'insurance' | 'pharmacy' | 'lab' | 'imaging' | 'support';
+export const ROLES: Role[] = ['chairman', 'board', 'admin', 'doctor', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging', 'support'];
 
 /** Things that differ between the server, the tests and the browser preview. */
 export interface Services {

@@ -36,13 +36,16 @@ export const manage = {
       help: { open: tasks.filter(t => t.status !== 'done').length, late: tasks.filter(t => t.status !== 'done' && now - t.created_at > t.limit_min * MIN).length, avgMinutes: finished.length ? Math.round(finished.reduce((n, t) => n + (t.done_at - t.created_at), 0) / finished.length / MIN) : null },
     };
   }),
-  'staff.list': action(['admin', 'chairman'], z.object({}), async ctx => (await ctx.db.find('users', { role: ROLES }, { order: 'name' })).map(u => ({ id: u.id, name: u.name, phone: u.phone, role: u.role, title: u.title, dept: u.dept, active: u.active, fee: u.fee, days: u.days, from: u.from_time, to: u.to_time, slot: u.slot_min, pay: u.pay }))),
-  'staff.save': action(['admin', 'chairman'], z.object({ id: zId.optional(), name: zText(80), phone: zPhone, role: z.enum(ROLES as [string, ...string[]]), title: z.string().trim().max(80).optional(), dept: z.string().trim().max(60).optional(), fee: z.number().int().min(0).max(10_000_000).nullable().optional() }), async (ctx, i) => {
+  'staff.list': action(['admin', 'chairman'], z.object({}), async ctx => (await ctx.db.find('users', { role: ROLES }, { order: 'name' })).map(u => ({ id: u.id, name: u.name, phone: u.phone, role: u.role, title: u.title, dept: u.dept, active: u.active, fee: u.fee, days: u.days, from: u.from_time, to: u.to_time, slot: u.slot_min, pay: u.pay, signs: u.signs as string[] }))),
+  'staff.save': action(['admin', 'chairman'], z.object({ id: zId.optional(), name: zText(80), phone: zPhone, role: z.enum(ROLES as [string, ...string[]]), title: z.string().trim().max(80).optional(), dept: z.string().trim().max(60).optional(), fee: z.number().int().min(0).max(10_000_000).nullable().optional(), signs: z.array(z.enum(['lab', 'scan'])).max(2).optional() }), async (ctx, i) => {
     const row = { name: i.name, role: i.role, title: i.title || null, dept: i.dept || null, active: true, ...(i.fee !== undefined ? { fee: i.role === 'doctor' ? i.fee : null } : {}) };
     const [same] = await ctx.db.find('users', { phone: i.phone }), u = i.id ? await must(ctx, 'users', i.id) : same;
     if (i.id && same && same.id !== i.id) fail(`This number already belongs to ${same.name}`);
     if (u?.id === ctx.user!.id && i.role !== u!.role) fail('You cannot change your own job');
     await guardTop(ctx, u, i.role);
+    // Someone who only signs reports cannot be booked by patients, until they are given outpatient hours.
+    const signs = i.role === 'doctor' ? i.signs ?? u?.signs ?? [] : [];
+    Object.assign(row, { signs }, signs.length && u?.days == null ? { days: [] } : !signs.length && u?.days?.length === 0 ? { days: null } : {});
     await audit(ctx, 'staff_saved', null, `${i.name}: ${i.role}`);
     // A new job means signing in again, so an old session never carries new access.
     if (u && (u.role !== i.role || u.phone !== i.phone || !u.active)) for (const s of await ctx.db.find('sessions', { user_id: u.id })) await ctx.db.update('sessions', s.id, { expires_at: 0 });

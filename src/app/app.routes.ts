@@ -34,6 +34,9 @@ export const routes: Routes = [
       { path: 'theatre', loadComponent: () => import('./features/theatre/theatre').then(m => m.Theatre) },
       { path: 'beds', loadComponent: () => import('./features/desk/beds').then(m => m.Beds) },
       { path: 'orders', loadComponent: () => import('./features/orders/orders').then(m => m.Orders) },
+      { path: 'results', loadComponent: () => import('./features/tests/results').then(m => m.Results) },
+      { path: 'samples', loadComponent: () => import('./features/tests/samples').then(m => m.Samples) },
+      { path: 'ranges', loadComponent: () => import('./features/tests/ranges').then(m => m.Ranges) },
       { path: 'stock', loadComponent: () => import('./features/orders/stock').then(m => m.Stock) },
       { path: 'blood', loadComponent: () => import('./features/blood/blood-bank').then(m => m.BloodBank) },
       // Desks

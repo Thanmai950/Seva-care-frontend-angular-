@@ -1,6 +1,7 @@
 import { AppError, DAY, dayOf, dispatch, MIN, newId, PARTS, type Services } from './kernel';
 import type { Database, Store } from './store';
 import { actions } from './index';
+import { SAMPLE_PICTURES } from './pictures';
 
 /** Sample hospital. Every person, policy and price here is invented. */
 const TARIFF: [id: string, label: string, category: string, rupees: number, payable?: boolean, tags?: string[], stock?: number, reorder?: number][] = [
@@ -8,7 +9,9 @@ const TARIFF: [id: string, label: string, category: string, rupees: number, paya
   ['dressing', 'Wound dressing', 'procedure', 450], ['appendix', 'Appendix surgery, keyhole', 'procedure', 48000], ['stone', 'Kidney stone removal', 'procedure', 38000], ['ot_hour', 'Operation theatre, one hour', 'procedure', 9000],
   ['kit', 'Gloves, masks and gowns', 'supplies', 850, false], ['toiletry', 'Toiletry kit', 'supplies', 220, false], ['attender_meal', 'Attender meal', 'supplies', 150, false],
   ['cbc', 'Complete blood count', 'lab', 350], ['crp', 'CRP, infection marker', 'lab', 550], ['sugar', 'Blood sugar, fasting', 'lab', 120], ['kft', 'Kidney function test', 'lab', 800], ['lipid', 'Lipid profile', 'lab', 750],
+  ['hba1c', 'HbA1c, three-month sugar', 'lab', 450], ['lft', 'Liver function test', 'lab', 700], ['thyroid', 'Thyroid profile', 'lab', 650], ['lytes', 'Electrolytes', 'lab', 400], ['vitd', 'Vitamin D', 'lab', 1200], ['urine', 'Urine test, routine', 'lab', 150], ['dengue', 'Dengue test with platelets', 'lab', 900],
   ['xray', 'Chest X-ray', 'scan', 500], ['usg', 'Ultrasound, abdomen', 'scan', 1400], ['ecg', 'ECG', 'scan', 300],
+  ['xhand', 'X-ray, arm or leg', 'scan', 450], ['ct', 'CT scan, head', 'scan', 3200], ['mri', 'MRI, spine', 'scan', 6500], ['echo', 'Echo of the heart', 'scan', 1800],
   ['para650', 'Paracetamol 650 mg', 'medicine', 3, true, ['paracetamol'], 1240, 300], ['amox500', 'Amoxicillin 500 mg', 'medicine', 11, true, ['penicillin', 'amoxicillin'], 420, 200], ['ceft1g', 'Ceftriaxone 1 g injection', 'medicine', 64, true, ['cephalosporin'], 88, 60],
   ['panto40', 'Pantoprazole 40 mg', 'medicine', 9, true, [], 610, 200], ['metf500', 'Metformin 500 mg', 'medicine', 4, true, [], 900, 300], ['amlo5', 'Amlodipine 5 mg', 'medicine', 5, true, [], 36, 150], ['ondan4', 'Ondansetron 4 mg', 'medicine', 7, true, [], 260, 100], ['ibu400', 'Ibuprofen 400 mg', 'medicine', 4, true, ['ibuprofen', 'nsaid'], 380, 150],
 ];
@@ -16,11 +19,11 @@ const STAFF: [key: string, name: string, role: string, title?: string, dept?: st
   ['board', 'Sudha Raman', 'board', 'Board member'], ['admin', 'Imran Sheikh', 'admin', 'Hospital administrator'],
   ['drmeera', 'Dr Meera Nair', 'doctor', 'MS General Surgery', 'Surgery'], ['drarjun', 'Dr Arjun Rao', 'doctor', 'MD General Medicine', 'General medicine'], ['drfathima', 'Dr Fathima Begum', 'doctor', 'MD Paediatrics', 'Children'], ['drvikram', 'Dr Vikram Shetty', 'doctor', 'DM Cardiology', 'Heart'],
   ['nurse', 'Lakshmi Prasad', 'nurse', 'Ward sister'], ['reception', 'Kavya Reddy', 'reception', 'Front desk'], ['billing', 'Joseph Mathew', 'billing', 'Billing desk'], ['insurance', 'Neha Kulkarni', 'insurance', 'Insurance desk'],
-  ['pharmacy', 'Ravi Teja', 'pharmacy', 'Pharmacist'], ['lab', 'Anita Das', 'lab', 'Lab technician'], ['support', 'Manju Gowda', 'support', 'Ward support'],
+  ['pharmacy', 'Ravi Teja', 'pharmacy', 'Pharmacist'], ['lab', 'Anita Das', 'lab', 'Lab technician'], ['imaging', 'Salim Pasha', 'imaging', 'X-ray and scan technician'], ['drkiran', 'Dr Kiran Joshi', 'doctor', 'MD Radiology', 'X-ray and scan'], ['drleela', 'Dr Leela Thomas', 'doctor', 'MD Pathology', 'Lab'], ['support', 'Manju Gowda', 'support', 'Ward support'],
   ['chairman', 'Raghunath Pai', 'chairman', 'Chairman'], ['board2', 'Zubeda Merchant', 'board', 'Board member'], ['board3', 'Thomas Kurian', 'board', 'Board member'],
 ];
 /** Sample phone numbers that are easy to type, one for every kind of login. The code is always DEMO_CODE. */
-const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3'].map((k, i) => [k, String(9000000001 + i)]));
+const PHONES: Record<string, string> = Object.fromEntries(['chairman', 'board', 'admin', 'drmeera', 'nurse', 'reception', 'billing', 'insurance', 'pharmacy', 'lab', 'support', 'suresh', 'divya', 'arun', 'asha', 'drarjun', 'drfathima', 'drvikram', 'board2', 'board3', 'imaging', 'drkiran', 'drleela'].map((k, i) => [k, String(9000000001 + i)]));
 const WARDS: [ward: string, prefix: string, category: string, rupees: number, count: number][] = [['General ward', 'G', 'general', 1800, 8], ['Twin sharing', 'T', 'twin', 3500, 6], ['Private rooms', 'P', 'private', 6500, 5], ['Intensive care', 'I', 'icu', 12000, 4]];
 
 export async function seed(store: Store, now: number) {
@@ -41,6 +44,8 @@ export async function seed(store: Store, now: number) {
     const u = await store.insert('users', { id: newId(), phone, name, role, title: title ?? null, dept: dept ?? null, created_at: now - 100 * DAY + n++ }); ids.set(key, u.id); return u;
   };
   for (const s of STAFF) await user(...s);
+  // These two sign reports and see no outpatients.
+  for (const [who, kind] of [['drkiran', 'scan'], ['drleela', 'lab']]) await store.update('users', ids.get(who)!, { signs: [kind], days: [] });
   await store.insert('settings', { id: 'hospital', name: 'Rekha Hospital', kind: 'large', phone: '080 4000 0100', address: '14 Lake Road, Bengaluru', parts: [...PARTS], departments: ['Surgery', 'General medicine', 'Children', 'Heart'], theatres: ['Theatre 1', 'Theatre 2'], approve_above: 50000_00, done_at: now - 100 * DAY });
   for (const [name, tpa, papers] of [['Suraksha General Insurance', 'MedAssist TPA', ['insurance_card', 'id_proof', 'doctor_letter']], ['Janata Health Insurance', null, ['insurance_card', 'id_proof']]] as const) await store.insert('insurers', { id: newId(), name, tpa, papers: [...papers], active: true });
   for (const [id, label, category, rupees, payable = true, tags = [], stock, reorder] of TARIFF) await store.insert('tariff', { id, label, category, price: rupees * 100, payable, tags, stock: stock ?? null, reorder: reorder ?? null, expiry: stock ? dayOf(now + 280 * DAY) : null });
@@ -68,12 +73,9 @@ export async function seed(store: Store, now: number) {
   const [claim] = await store.find('claims', { visit_id: v.id });
   await at(3 * D + 180, 'insurance', 'claim.send', { id: claim.id, amount: 90000_00 });
   await at(3 * D + 142, 'insurance', 'claim.approve', { id: claim.id, amount: 80000_00, reference: 'PA-7731' });
-  for (const code of ['cbc', 'crp', 'usg']) {
-    const { order } = await at(3 * D + 170, 'drmeera', 'order.add', { visitId: v.id, code });
-    await at(3 * D + 160, 'lab', 'order.take', { id: order.id });
-    const r = { cbc: ['White cells 14,200 per µL (4,000 to 11,000). Haemoglobin 13.8 g/dL. Platelets 2.4 lakh', 'White cells are high, which means the body is fighting an infection'], crp: ['CRP 86 mg/L (below 6)', 'This also points to an infection'], usg: ['Inflamed appendix, 11 mm. No abscess', 'The appendix is swollen. This matches the pain'] }[code]!;
-    await at(3 * D + 120, 'lab', 'order.result', { id: order.id, result: r[0], plain: r[1], flagged: code !== 'usg' });
-  }
+  await tested(at, 3 * D + 170, 'drmeera', v.id, 'cbc', { values: { hb: '13.8', wbc: '14200', plt: '240000' }, plain: 'White cells are high, which means the body is fighting an infection' });
+  await tested(at, 3 * D + 170, 'drmeera', v.id, 'crp', { values: { crp: '86' }, plain: 'This also points to an infection' });
+  await tested(at, 3 * D + 170, 'drmeera', v.id, 'usg', { picture: 'usg', findings: 'The appendix is swollen, 11 mm across, and does not flatten under pressure. A little fluid around it. No abscess. Liver, gall bladder and both kidneys are normal.', conclusion: 'Inflamed appendix, 11 mm. No abscess', plain: 'The appendix is swollen. This matches the pain', flagged: true });
   for (const [code, qty, ago] of [['appendix', 1, 3 * D], ['ot_hour', 2, 3 * D], ['kit', 1, 3 * D], ['toiletry', 1, 3 * D - 60], ['nursing_day', 1, 3 * D], ['visit_day', 1, 3 * D], ['nursing_day', 1, 2 * D], ['visit_day', 1, 2 * D], ['nursing_day', 1, D], ['visit_day', 1, D], ['dressing', 1, D]] as const) await at(ago, 'billing', 'charge.add', { visitId: v.id, code, qty });
   for (const [code, times, days, food] of [['ceft1g', ['09:00', '21:00'], 4, 'any'], ['panto40', ['07:00'], 5, 'before'], ['para650', ['08:00', '14:00', '20:00'], 5, 'after']] as const) {
     const { order } = await at(3 * D - 30, 'drmeera', 'order.add', { visitId: v.id, code, dose: '1', times: [...times], days, food });
@@ -121,9 +123,15 @@ export async function seed(store: Store, now: number) {
       await at(ago - 55, 'pharmacy', 'order.dispense', { id: order.id });
       for (const d of await store.find('doses', { visit_id: x.id })) if (d.due_at < now - 30 * MIN) await store.update('doses', d.id, { given_at: d.due_at + 9 * MIN, given_by: nurse });
       await at(D * (i % 3), 'billing', 'pay.desk', { visitId: x.id, amount: [8000, 3000, 5000, 20000][i] * 100, method: i % 2 ? 'upi' : 'cash', payer: name }); }
-    if (i === 0) await at(35, 'drarjun', 'order.add', { visitId: x.id, code: 'xray' });
+    if (i === 0) {
+      await tested(at, ago - 60, 'drarjun', x.id, 'xray', { picture: 'chest', findings: 'A patch in the lower part of the right lung. The left lung is clear. The heart is normal in size.', conclusion: 'Pneumonia, lower right lung', plain: 'There is an infection in the lower right lung. The medicines are for this', flagged: true });
+      await at(35, 'drarjun', 'order.add', { visitId: x.id, code: 'xray', reason: 'Is the right lung clearing?' });
+    }
+    if (i === 1) await tested(at, 75, 'drmeera', x.id, 'xray', { picture: 'chest', reason: 'Before the operation', stop: 'check' });
+    if (i === 2) { await tested(at, D + 60, 'drarjun', x.id, 'dengue', { values: { dengue: 'Positive', plt: '96000' }, plain: 'This is dengue. Platelets are low, so we check them every day' }); await tested(at, 70, 'drarjun', x.id, 'cbc', { values: { hb: '14.1', rbc: '4.8', hct: '43', mcv: '88', wbc: '3900', plt: '82000' }, reason: 'Daily platelet count', stop: 'check' }); }
+    if (i === 4) { const { order } = await at(20, 'drarjun', 'order.add', { visitId: x.id, code: 'usg', reason: 'Size and place of the stone' }); await at(15, 'imaging', 'scan.plan', { id: order.id, at: Math.ceil((now + 40 * MIN) / (15 * MIN)) * 15 * MIN, place: 'Ultrasound room' }); }
     if (i === 1) await at(18, 'drmeera', 'order.add', { visitId: x.id, code: 'panto40', dose: '1', times: ['07:00'], days: 5, food: 'before' });
-    if (i === 3) await at(12, 'drmeera', 'order.add', { visitId: x.id, code: 'kft' });
+    if (i === 3) { await tested(at, 65, 'drmeera', x.id, 'lytes', { values: { na: '134', k: '6.4', cl: '101' }, urgent: true, stop: 'check' }); await at(12, 'drmeera', 'order.add', { visitId: x.id, code: 'kft', urgent: true, reason: 'Potassium is very high' }); }
   }
   await at(9, 'nurse', 'task.create', { kind: 'wheelchair', place: 'General ward, G03', note: 'To the X-ray room', urgent: false });
 
@@ -161,27 +169,44 @@ export async function seed(store: Store, now: number) {
   for (const s of await store.find('sessions')) await store.update('sessions', s.id, { expires_at: 0 });
 }
 
+interface Told { values?: Record<string, string>; picture?: keyof typeof SAMPLE_PICTURES; findings?: string; conclusion?: string; plain?: string; flagged?: boolean; urgent?: boolean; reason?: string; /** Leaves the report waiting for the doctor who signs. */ stop?: 'check' }
+/** A blood test or scan from the order to the signed report, by the people who really do each step. */
+async function tested(at: At, ago: number, doctor: string, visitId: string, code: string, x: Told, order?: string) {
+  const id = order ?? (await at(ago, doctor, 'order.add', { visitId, code, urgent: x.urgent, reason: x.reason })).order.id as string;
+  if (x.values) {
+    await at(ago - 10, 'lab', 'order.take', { id });
+    await at(ago - 45, 'lab', 'test.enter', { id, values: Object.entries(x.values).map(([key, value]) => ({ key, value })), plain: x.plain, sure: true });
+    if (!x.stop) await at(ago - 52, 'drleela', 'report.sign', { id });
+  } else {
+    await at(ago - 20, 'imaging', 'scan.start', { id, answers: { pregnant: 'no', form_f: 'no' } });
+    await at(ago - 25, 'imaging', 'picture.add', { orderId: id, mime: 'image/webp', data: SAMPLE_PICTURES[x.picture!], note: code === 'xray' ? 'From the front' : undefined });
+    await at(ago - 30, 'imaging', 'scan.send', { id });
+    if (!x.stop) await at(ago - 52, 'drkiran', 'report.sign', { id, scan: { findings: x.findings, conclusion: x.conclusion, plain: x.plain, flagged: !!x.flagged } });
+  }
+  if (!x.stop) await at(ago - 58, doctor, 'report.seen', { id });
+}
+
 /** Finished visits from earlier in the year, made by the same steps as any other visit. */
 async function earlier(at: At, now: number, x: { suresh: string; asha: string; drarjun: string }) {
-  type Past = [days: number, who: string, reason: string, diagnosis: string, advice: string, tests: [code: string, result: string, plain: string, flagged: boolean][], medicines: [code: string, times: string[], days: number, food: 'before' | 'after' | 'any'][]];
+  type Past = [days: number, who: string, reason: string, diagnosis: string, advice: string, tests: [code: string, told: Told][], medicines: [code: string, times: string[], days: number, food: 'before' | 'after' | 'any'][]];
   const past: Past[] = [
-    [330, x.suresh, 'Yearly health check', 'Healthy for his age. Cholesterol a little high', 'Walk for half an hour every day and eat less fried food. Come back in a year.', [['lipid', 'Total cholesterol 228 mg/dL (below 200). LDL 148 mg/dL (below 130). HDL 44 mg/dL', 'Cholesterol is a little high. Food and walking can bring it down', true], ['sugar', 'Fasting 96 mg/dL (70 to 100)', 'Your sugar is normal', false], ['ecg', 'Normal rhythm, 74 per minute', 'Your heart rhythm is normal', false]], []],
+    [330, x.suresh, 'Yearly health check', 'Healthy for his age. Cholesterol a little high', 'Walk for half an hour every day and eat less fried food. Come back in a year.', [['lipid', { values: { chol: '228', ldl: '148', hdl: '44', tg: '142' }, plain: 'Cholesterol is a little high. Food and walking can bring it down' }], ['sugar', { values: { sugar: '96' }, plain: 'Your sugar is normal' }], ['cbc', { values: { hb: '14.6', wbc: '7200', plt: '260000' }, plain: 'Your blood count is normal' }], ['ecg', { picture: 'ecg', findings: 'Regular rhythm, 74 per minute. No sign of strain or an old heart attack.', conclusion: 'Normal ECG', plain: 'Your heart rhythm is normal' }]], []],
     [150, x.suresh, 'Knee pain after a long walk', 'Strained knee, no fracture', 'Rest the knee for a week. Use an ice pack for ten minutes, twice a day.', [], [['para650', ['09:00', '21:00'], 5, 'after']]],
-    [240, x.asha, 'Tiredness for a month', 'Mild anaemia from low iron', 'Eat green leaves, dates and lentils. Take the iron tablets you were given for three months.', [['cbc', 'Haemoglobin 10.4 g/dL (12 to 15). White cells 6,900 per µL. Platelets 2.8 lakh', 'Your blood is a little low in iron. This explains the tiredness', true]], []],
-    [120, x.asha, 'Iron check after three months', 'Anaemia has healed', 'The iron level is good again. You can stop the tablets.', [['cbc', 'Haemoglobin 12.9 g/dL (12 to 15). White cells 7,100 per µL. Platelets 2.6 lakh', 'Your blood count is normal now', false]], []],
+    [240, x.asha, 'Tiredness for a month', 'Mild anaemia from low iron', 'Eat green leaves, dates and lentils. Take the iron tablets you were given for three months.', [['cbc', { values: { hb: '10.4', rbc: '4.1', hct: '33', mcv: '76', wbc: '6900', plt: '280000' }, plain: 'Your blood is a little low in iron. This explains the tiredness' }]], []],
+    [120, x.asha, 'Iron check after three months', 'Anaemia has healed', 'The iron level is good again. You can stop the tablets.', [['cbc', { values: { hb: '12.9', rbc: '4.4', hct: '39', mcv: '86', wbc: '7100', plt: '260000' }, plain: 'Your blood count is normal now' }]], []],
     [45, x.asha, 'Stomach burning at night', 'Acidity', 'Eat dinner two hours before sleeping and avoid spicy food for two weeks.', [], [['panto40', ['07:00'], 14, 'before']]],
   ];
   for (const [days, patientId, reason, diagnosis, advice, tests, medicines] of past) {
     const D = days * 24 * 60, v = await at(D + 60, 'reception', 'visit.book', { patientId, doctorId: x.drarjun, date: dayOf(now - (D + 60) * MIN), reason });
     await at(D + 60, 'reception', 'visit.arrive', { visitId: v.id }); await at(D + 40, 'drarjun', 'opd.call', { visitId: v.id });
-    const orders: [string, string, string, boolean][] = [], tablets: string[] = [];
-    for (const [code, result, plain, flagged] of tests) orders.push([(await at(D + 35, 'drarjun', 'order.add', { visitId: v.id, code })).order.id, result, plain, flagged]);
+    const orders: [string, string, Told][] = [], tablets: string[] = [];
+    for (const [code, told] of tests) orders.push([(await at(D + 35, 'drarjun', 'order.add', { visitId: v.id, code })).order.id, code, told]);
     for (const [code, times, n, food] of medicines) tablets.push((await at(D + 34, 'drarjun', 'order.add', { visitId: v.id, code, dose: '1', times, days: n, food })).order.id);
     await at(D + 30, 'drarjun', 'opd.finish', { visitId: v.id, diagnosis, advice });
-    for (const [id, result, plain, flagged] of orders) { await at(D + 20, 'lab', 'order.take', { id }); await at(D + 5, 'lab', 'order.result', { id, result, plain, flagged }); }
+    for (const [id, code, told] of orders) await tested(at, D + 29, 'drarjun', v.id, code, told, id);
     for (const id of tablets) await at(D + 10, 'pharmacy', 'order.dispense', { id });
-    const { bill, patient } = await at(D, 'billing', 'bill', { visitId: v.id });
-    if (bill.due > 0) await at(D, 'billing', 'pay.desk', { visitId: v.id, amount: bill.due, method: 'upi', payer: patient.name });
+    const { bill, patient } = await at(D - 30, 'billing', 'bill', { visitId: v.id });
+    if (bill.due > 0) await at(D - 30, 'billing', 'pay.desk', { visitId: v.id, amount: bill.due, method: 'upi', payer: patient.name });
   }
 }
 
@@ -234,7 +259,7 @@ async function newer(store: Store, now: number, ids: Map<string, string>, at: At
     const p = await at(30, 'reception', 'patient.create', { name, dob, sex, phone: '98450004' + (10 + i), allergies: [] });
     await at(29, 'reception', 'visit.book', { patientId: p.id, doctorId: ids.get(doctor), date: day(ahead), reason });
   }
-  const before = new Date(Date.parse(dayOf(now).slice(0, 7) + '-15T00:00:00Z') - 30 * DAY).toISOString().slice(0, 7), pay: Record<string, number> = { doctor: 140000, nurse: 34000, admin: 72000, reception: 24000, billing: 28000, insurance: 28000, pharmacy: 30000, lab: 27000, support: 18000 };
+  const before = new Date(Date.parse(dayOf(now).slice(0, 7) + '-15T00:00:00Z') - 30 * DAY).toISOString().slice(0, 7), pay: Record<string, number> = { doctor: 140000, nurse: 34000, admin: 72000, reception: 24000, billing: 28000, insurance: 28000, pharmacy: 30000, lab: 27000, imaging: 29000, support: 18000 };
   for (const u of await store.find('users')) if (pay[u.role]) {
     await store.update('users', u.id, { pay: pay[u.role] * 100 });
     await store.insert('payslips', { id: newId(), month: before, user_id: u.id, basic: pay[u.role] * 100, net: pay[u.role] * 100, status: 'paid', paid_at: now - 24 * DAY });

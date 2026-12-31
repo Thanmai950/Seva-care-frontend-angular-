@@ -6,7 +6,7 @@ import { TRANSPORT, type AllActions, type In, type Out } from './api';
 import { firstPath } from './tabs';
 import { canWait, changeOutbox, forget, outbox, recall, remember, type Saved } from './offline';
 
-export interface Hat { key: string; type: 'staff' | 'patient' | 'attender'; role?: string; name: string; patientId?: string; relation?: string; canMedical?: boolean; canPay?: boolean }
+export interface Hat { key: string; type: 'staff' | 'patient' | 'attender'; role?: string; name: string; patientId?: string; relation?: string; canMedical?: boolean; canPay?: boolean; signs?: string[] }
 
 const keep = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
