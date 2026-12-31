@@ -6,7 +6,7 @@ import { UI, View } from '../../ui';
 
 export type Person = Out<'demo.people'>[number];
 /** The three doors on the first screen, and who uses each one. */
-const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family', ['patient', 'attender']], ['care', 'Doctors, nurses and ward', ['doctor', 'nurse', 'support', 'driver']], ['desk', 'Desks', ['reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging']], ['desk', 'Leading the hospital', ['chairman', 'board', 'admin']]];
+const GROUPS: [string, string, string[]][] = [['patient', 'Patients and family', ['patient', 'attender']], ['care', 'Doctors, nurses and ward', ['doctor', 'nurse', 'support', 'driver']], ['desk', 'Desks', ['reception', 'billing', 'insurance', 'pharmacy', 'lab', 'imaging']], ['desk', 'Leading the hospital', ['chairman', 'board', 'admin']], ['desk', 'Insurance companies, sample only', ['insurer']]];
 /** A number the way people write it: 90000 00013. */
 export const tidy = (phone: string) => phone.replace(/^\+?91(?=\d{10}$)/, '').replace(/^(\d{5})(\d{5})$/, '$1 $2');
 
@@ -26,7 +26,7 @@ export class SamplePeople extends View {
     const kind = (p: Person) => { const h = p.hats[0] as any; return (h.type === 'staff' ? h.role : h.type) as string; }, first = this.first();
     return GROUPS.map(([door, name, kinds]) => ({ door, name, list: (this.people.data() ?? []).filter(p => kinds.includes(kind(p))).sort((a, b) => kinds.indexOf(kind(a)) - kinds.indexOf(kind(b)) || a.phone.localeCompare(b.phone)) })).filter(g => g.list.length).sort((a, b) => +(b.door === first) - +(a.door === first));
   });
-  protected about(p: Person) { const h = p.hats[0] as any; return h.type === 'staff' ? this.roleName[h.role] : h.type === 'patient' ? 'Patient' : `${h.relation} of ${h.name}`; }
+  protected about(p: Person) { const h = p.hats[0] as any; return h.company ? h.company : h.type === 'staff' ? this.roleName[h.role] : h.type === 'patient' ? 'Patient' : `${h.relation} of ${h.name}`; }
 }
 /** Changing to another sample person from inside. */
 @Component({ selector: 'sc-switch-person', imports: [UI, SamplePeople], template: `<sc-sheet heading="Switch person" (closed)="closed.emit()">@if (do.error()) {<sc-notice>{{ do.error() }}</sc-notice>}<sc-sample-people [inside]="true" [busy]="!!do.busy()" (picked)="go($event)" /></sc-sheet>` })

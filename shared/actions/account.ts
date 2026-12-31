@@ -14,7 +14,7 @@ const openSession = async (ctx: Ctx, user: Row, by: 'code' | 'password' = 'code'
 /** One phone number can be staff, a patient and someone's attender at once. Each is a separate way into the app. */
 export async function hatsOf(ctx: Ctx) {
   const u = ctx.user!, hats: Row[] = [];
-  if (u.role) hats.push({ key: 'staff', type: 'staff', role: u.role, name: u.name, ...(u.signs?.length ? { signs: u.signs } : {}) });
+  if (u.role) hats.push({ key: 'staff', type: 'staff', role: u.role, name: u.name, ...(u.insurer_id ? { company: (await ctx.db.get('insurers', u.insurer_id))?.name } : {}), ...(u.signs?.length ? { signs: u.signs } : {}) });
   for (const p of await ctx.db.find('patients', { user_id: u.id })) hats.push({ key: p.id, type: 'patient', patientId: p.id, name: p.name });
   for (const a of await ctx.db.find('attenders', { phone: u.phone, active: true })) {
     const p = await ctx.db.get('patients', a.patient_id);
