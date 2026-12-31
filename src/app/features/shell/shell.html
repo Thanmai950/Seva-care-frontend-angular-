@@ -7,8 +7,8 @@
     @if (!app.waiting().length) {<button type="button" (click)="leave()"><sc-icon name="out" [size]="20" /><span>{{ t('signOut') }}</span></button>}</div>
 </header>
 <div class="body">
-  <div class="top"><sc-mark [size]="36" class="phone" /><p class="w6 phone cut grow">{{ app.info()?.hospital }}</p><p class="word">{{ product }}</p>@if (!family() && app.hat()) {<sc-find class="wide" />}<span class="grow wide"></span>
-    <sc-bell #bell (open)="open.set('notices')" /><button class="me" [class.kin]="family()" type="button" (click)="account()"><span class="visually-hidden">Your account, {{ app.me()?.name }}</span><sc-face aria-hidden="true" [name]="app.me()?.name ?? ''" [size]="40" /><span aria-hidden="true" class="wide who"><span class="w6 cut">{{ app.me()?.name }}</span>@if (app.hat(); as h) {<span class="small muted cut">{{ hatName(h) }}</span>}</span></button></div>
+  <div class="top"><sc-mark [size]="32" class="phone" /><p class="w6 phone cut grow">{{ app.info()?.hospital }}</p><p class="word">{{ product }}</p>@if (!family() && app.hat()) {<sc-find class="wide" />}<span class="grow wide"></span>
+    <sc-bell #bell (open)="open.set('notices')" /><button class="me" [class.kin]="family()" type="button" (click)="account()"><span class="visually-hidden">Your account, {{ app.me()?.name }}</span><sc-face aria-hidden="true" [name]="app.me()?.name ?? ''" [size]="38" /><span aria-hidden="true" class="wide who"><span class="w6 cut">{{ app.me()?.name }}</span>@if (app.hat(); as h) {<span class="small muted cut">{{ hatName(h) }}</span>}</span></button></div>
   <main #main id="main" tabindex="-1"><sc-connection /><sc-first-time (open)="open.set('guide')" /><router-outlet /></main>
 </div>
 @if (tabs().length > 1) {<nav class="bar" aria-label="Main">@for (x of bar(); track x.key) {<a [routerLink]="'/' + x.key" [attr.aria-current]="x.key === barAt() ? 'page' : null"><sc-icon [name]="x.icon" [size]="21" /><span>{{ x.label }}</span></a>}@if (rest().length) {<button type="button" [attr.aria-current]="inRest() || null" (click)="open.set('more')"><sc-icon name="more" [size]="21" /><span>{{ t('more') }}</span></button>}</nav>}

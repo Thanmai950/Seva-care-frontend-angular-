@@ -5,6 +5,9 @@ import { doer } from '../../core/load';
 import { UI, View } from '../../ui';
 import { SamplePeople, tidy, type Person } from './sample-people';
 
+/** The ten digits of an Indian mobile number, once they are all there. */
+const mobile = (phone: string) => { const d = phone.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''); return /^[6-9]\d{9}$/.test(d) ? d : null; };
+
 type Way = 'code' | 'password' | 'record';
 
 /** Everyone signs in here with their mobile number: with a code sent to the phone, or with a password they have set. */
@@ -26,7 +29,15 @@ export class SignForm extends View {
     this.form().nativeElement.scrollIntoView({ block: 'center' });
   }
   protected choose(way: Way) { this.way.set(way); this.do.error.set(null); }
-  protected async ask() { if (await this.do.run('auth.request', { phone: this.phone() })) this.sent.set(true); }
+  protected async ask() { const to = this.phone(); if (await this.do.run('auth.request', { phone: to }) && this.phone() === to) this.sent.set(true); }
+  /** The last digit of a mobile number sends the OTP, so nobody has to look for the button. */
+  protected typed(x: string) {
+    const before = mobile(this.phone()), now = mobile(x); this.phone.set(x);
+    if (this.sent() && now !== before) this.again();
+    if (this.way() === 'code' && !this.sent() && now && now !== before) this.ask();
+  }
+  /** The last digit of the OTP signs the person in. */
+  protected coded(x: string) { const before = this.code(); this.code.set(x); if (x.length === 6 && x !== before) this.enter(); }
   protected again() { this.sent.set(false); this.code.set(''); this.do.error.set(null); }
   protected async enter() {
     if (this.way() === 'record') return void this.router.navigate(['/record'], { state: { code: this.record(), by: this.by() } });

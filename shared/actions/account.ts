@@ -148,7 +148,8 @@ export const account = {
 };
 
 export async function createPatient(ctx: Ctx, i: Row) {
-  const uhid = 'H' + monthCode(ctx.now) + newCode(5);
+  // Five digits a month can come up twice, so a number that is taken is drawn again.
+  let uhid: string; do uhid = 'H' + monthCode(ctx.now) + newCode(5); while ((await ctx.db.find('patients', { uhid }, { limit: 1 })).length);
   return ctx.db.insert('patients', { id: newId(), uhid, name: i.name, phone: i.phone, dob: i.dob ?? null, sex: i.sex ?? null, blood: i.blood ?? null, allergies: i.allergies ?? [], abha: i.abha ?? null, user_id: i.user_id ?? null, created_at: ctx.now });
 }
 const monthCode = (ms: number) => new Date(ms).toISOString().slice(2, 7).replace('-', '');
