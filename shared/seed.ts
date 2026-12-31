@@ -248,9 +248,9 @@ async function busyMonths(store: Store, now: number, ids: Map<string, string>, b
       await pay(v.id, names[k], total, at + 30 * MIN);
     }
     // Someone goes home on two days out of three, after two to five nights.
-    if (ago > 1 && any(3)) {
+    if (ago > 1 && (any(3) || ago === 3)) {
       const k = any(names.length), nights = 2 + any(4), out = start + (11 * 60 + any(240)) * MIN, came = out - nights * DAY, [bed, category, rate] = ([['G06', 'general', 1800], ['T05', 'twin', 3500], ['P04', 'private', 6500], ['G08', 'general', 1800]] as const)[any(4)];
-      const insured = any(5) < 3, operation = any(4) === 0, insurer = insurers[any(insurers.length)]!;
+      const insured = any(5) < 3 || ago === 3, operation = any(4) === 0, pick = insurers[any(insurers.length)]!, hand = insurers.filter(x => !x.connected), insurer = out + 9 * DAY < now ? pick : hand[k % hand.length]!;
       const policy = insured ? await store.insert('policies', { id: newId(), patient_id: patients[k], insurer: insurer.name, tpa: insurer.tpa, insurer_id: insurer.id, policy_no: `SAMPLE-${20100 + ago}`, sum_left: 300000_00, room_cap: 5000_00, created_at: came }) : null;
       const v = await store.insert('visits', { id: newId(), patient_id: patients[k], kind: 'ipd', status: 'ended', doctor_id: ids.get(operation ? 'drmeera' : ['drarjun', 'drvikram', 'drfathima'][any(3)]!), bed_id: beds[bed], policy_id: policy?.id ?? null, reason: operation ? 'Planned operation' : ['Dengue fever', 'Pneumonia', 'Chest pain, observation', 'Dehydration'][any(4)], date: dayOf(came), created_at: came, arrived_at: came, started_at: came, locked_at: out - 90 * MIN, ended_at: out });
       await store.insert('stays', { id: newId(), visit_id: v.id, bed_id: beds[bed], category, rate: rate * 100, from_at: came, to_at: out });

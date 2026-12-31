@@ -23,7 +23,7 @@ export function yearTax(salary: number) {
 export interface PayInput { basic: number; unpaid_days: number; extra: number; cut: number; /** Income tax typed by the administrator instead of the estimate. */ tax_set?: number | null }
 const rupee = (paise: number) => Math.round(paise / 100) * 100;
 export function workOut(r: PayRules, month: string, days: number, x: PayInput) {
-  const unpaid = Math.round(x.basic * x.unpaid_days / days), earned = x.basic - unpaid, gross = earned + x.extra;
+  const unpaid = rupee(x.basic * x.unpaid_days / days), earned = x.basic - unpaid, gross = earned + x.extra;
   const wages = Math.round(earned * r.wages / 100), full = x.basic * r.wages / 100, base = Math.min(wages, r.pf_max), insured = r.esi && full <= r.esi_max;
   const pf = r.pf ? rupee(base * .12) : 0, esi = insured ? Math.ceil(wages * .0075 / 100) * 100 : 0;
   const pt = r.pt && gross >= r.pt_from ? (month.endsWith('-02') ? r.pt_feb : r.pt_month) : 0;

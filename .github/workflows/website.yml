@@ -15,6 +15,11 @@ jobs:
         with: { path: website }
       - uses: actions/checkout@v7
         with: { repository: Thanmai950/Seva-care-backend-, path: server }
+      # A change that spans both repositories uses the same branch name in each.
+      - if: github.head_ref != ''
+        working-directory: server
+        env: { BRANCH: "${{ github.head_ref }}" }
+        run: if git fetch -q --depth 1 origin "refs/heads/$BRANCH"; then git checkout -q FETCH_HEAD; fi; git log --oneline -1
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: "*/package-lock.json" }
       - run: npm ci
@@ -32,6 +37,9 @@ jobs:
           (cd ../server && WEB_DIR=../website/dist/browser DEMO=1 npx tsx src/http/index.ts > "$RUNNER_TEMP/server.log" 2>&1) &
           for i in $(seq 40); do curl -sf localhost:4000/health > /dev/null && break; sleep 1; done
           SHOTS=shots PREVIEW_URL=http://localhost:4999/a/b/ npm run test:screens
+          (cd ../server && WEB_DIR=../website/dist/browser DEMO=1 PORT=4001 DATA_DIR="$RUNNER_TEMP/money" npx tsx src/http/index.ts > "$RUNNER_TEMP/money.log" 2>&1) &
+          for i in $(seq 40); do curl -sf localhost:4001/health > /dev/null && break; sleep 1; done
+          SHOTS=shots BASE=http://localhost:4001 npm run test:money
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screenshots, path: website/shots }

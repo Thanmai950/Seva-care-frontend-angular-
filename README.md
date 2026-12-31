@@ -51,6 +51,10 @@ Everyone in the sample hospital is invented. Sign in with a number below and the
 | Pathologist, signs blood reports | Dr Leela Thomas | 90000 00023 |
 | Ambulance driver, free now | Basava Naik | 90000 00024 |
 | Ambulance driver, out on a trip | Yogesh Kumar | 90000 00025 |
+| Insurance company, sample of Star Health | Farida Contractor | 90000 00026 |
+| Insurance company, sample of HDFC ERGO | Mohit Bansal | 90000 00027 |
+
+The insurance companies carry real names so a demonstration feels familiar. They are not connected and decide nothing here, and no real money moves.
 
 Any other number signs in as a new patient.
 
@@ -75,6 +79,7 @@ A doctor orders a test. The lab or the ward takes the sample and types the value
 | Administrator | Setup, staff, rota, leave, salaries, spending, smaller approvals, reports |
 | Doctor, nurse | Patients, orders, theatre, tasks, own hours, shifts and leave |
 | Front desk, billing, insurance, pharmacy, lab, ward support | Their own desk, tasks, shifts, leave and payslips. The front desk also has bookings the ambulances and emergency admission; the lab has the blood bank |
+| Insurance company, sample hospital only | Claims to approve, question or refuse, and payments, one by one or together |
 | Patient, attender | Journey, bill, saved insurance, health now and since birth, sharing the record with another hospital, help, family access |
 | Ambulance driver | Trips: where to go, the next step, how the patient is; shifts, leave and payslips |
 | Doctor at another hospital | One patient’s record at `/record`, with the code that the patient gives them, until the time the patient chose |
@@ -95,5 +100,6 @@ Without internet, nurses and doctors can still open the patients they opened in 
 ```sh
 npm run check         # types and templates
 npm run test:screens  # in Chrome, against a fresh demo server; BASE says where, PREVIEW_URL also tries setting up a hospital
+npm run test:money    # insurance and salaries, step by step for each role, against another fresh demo server
 npm run shared        # after a change in the server: copy its rules again
 ```
