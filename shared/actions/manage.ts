@@ -51,7 +51,8 @@ export const manage = {
     await audit(ctx, 'staff_saved', null, `${i.name}: ${i.role}`);
     // A new job means signing in again, so an old session never carries new access.
     if (u && (u.role !== i.role || u.phone !== i.phone || !u.active)) for (const s of await ctx.db.find('sessions', { user_id: u.id })) await ctx.db.update('sessions', s.id, { expires_at: 0 });
-    return u ? ctx.db.update('users', u.id, { ...row, phone: i.phone }) : ctx.db.insert('users', { id: newId(), phone: i.phone, created_at: ctx.now, ...row });
+    // The old password belongs to whoever held the old number.
+    return u ? ctx.db.update('users', u.id, { ...row, phone: i.phone, ...(u.phone !== i.phone ? { pass_hash: null, pass_tries: 0, pass_wait: null } : {}) }) : ctx.db.insert('users', { id: newId(), phone: i.phone, created_at: ctx.now, ...row });
   }),
   'staff.active': action(['admin', 'chairman'], z.object({ id: zId, active: z.boolean() }), async (ctx, { id, active }) => {
     const u = await must(ctx, 'users', id);
@@ -59,6 +60,7 @@ export const manage = {
     await guardTop(ctx, u, u.role);
     await audit(ctx, active ? 'staff_on' : 'staff_off', null, u.name);
     await ctx.db.update('users', id, { active });
+    if (!active) for (const s of await ctx.db.find('sessions', { user_id: id })) if (s.expires_at > ctx.now) await ctx.db.update('sessions', s.id, { expires_at: 0 });
     return {};
   }),
   'tariff.list': action(['admin'], z.object({}), async ctx => ctx.db.find('tariff', {}, { order: 'label' })),
@@ -68,7 +70,7 @@ export const manage = {
     return ctx.db.update('tariff', t.id, { price: i.price, payable: i.payable, ...(i.active != null ? { active: i.active } : {}), ...(i.tags ? { tags: i.tags } : {}) });
   }),
   'audit.list': action(['admin', 'chairman'], z.object({ signins: z.boolean().optional() }), async (ctx, { signins }) => {
-    const rows = (await ctx.db.find('audit', {}, { order: 'at', desc: true, limit: 600 })).filter(r => signins || r.action !== 'signed_in').slice(0, 150), out: Row[] = [];
+    const rows = (await ctx.db.find('audit', {}, { order: 'at', desc: true, limit: 600 })).filter(r => signins || !['signed_in', 'sign_in_failed'].includes(r.action)).slice(0, 150), out: Row[] = [];
     for (const r of rows) out.push({ ...r, by: (await ctx.db.get('users', r.user_id))?.name ?? null, uhid: (await ctx.db.get('patients', r.patient_id))?.uhid ?? null });
     return out;
   }),

@@ -17,6 +17,6 @@ let page = readFileSync(join(from, 'index.html'), 'utf8')
     <meta name="claude:search" content="Working preview of SevaCare, a hospital ERP with 13 roles: patients, family attenders, doctors, nurses, front desk, billing, insurance, pharmacy, lab, ward support, admin, chairman and board. Set up a new hospital from nothing, or sign in as any of 23 sample people to follow a visit, keep a health record from birth, see and split a bill, handle insurance claims and call for help. Built in Angular. Emerald and mint with white cards. Also known as HMS or HMIS.">`);
 if (forAll) {
   for (const f of ['favicon.png', 'icon-192.png']) cpSync(join(from, f), join(to, f));
-  page = page.replace(/<meta name="claude:search"[^>]*>/, '<meta name="robots" content="noindex"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png">');
+  page = page.replace(/<meta name="claude:search"[^>]*>/, '<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; object-src \'none\'; base-uri \'none\'; form-action \'self\'"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="icon-192.png">');
 }
 writeFileSync(join(to, 'index.html'), page);

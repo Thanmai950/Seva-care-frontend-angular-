@@ -19,3 +19,4 @@
   @case ('notices') {<sc-notices (closed)="open.set(null)" />}
   @case ('menu') {<sc-sheet [heading]="app.me()?.name ?? ''" (closed)="open.set(null)"><sc-account (done)="open.set(null)" /></sc-sheet>}
 }
+@if (idle.left(); as s) {<sc-sheet heading="Are you still there?" (closed)="idle.stay()"><p>To keep patients' records safe, this computer signs you out in {{ s }} seconds. Work that was not sent stays saved.</p><button sc [full]="true" (click)="idle.stay()">Stay signed in</button><button sc="plain" icon="out" [full]="true" (click)="app.leaveAlone()">Sign out now</button></sc-sheet>}

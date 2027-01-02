@@ -29,7 +29,13 @@ export interface Others {
 }
 export interface OtherNow { id: string; name: string; phone?: string | null; address?: string | null; lat?: number | null; lng?: number | null; free?: number; icu?: number; quiet?: boolean }
 export interface PushConfig { apiKey: string; projectId: string; messagingSenderId: string; webAppId: string | null; androidAppId: string | null; vapidKey: string | null }
-export interface Ctx { db: Store; now: number; user: Row | null; token: string | null; services: Services }
+export interface Ctx {
+  db: Store; now: number; user: Row | null; token: string | null; services: Services;
+  /** What the person is using, such as "Chrome on Windows". Only for the list of signed-in devices. */
+  device?: string | null;
+  /** Work with another company's server. It runs once, after the transaction is saved, so a retry never sends it twice and no database connection waits for it. What it returns is the answer. */
+  after?(work: (database: Database) => Promise<unknown>): void;
+}
 
 export class AppError extends Error {
   constructor(public code: string, message: string, public status = 400) { super(message); }
@@ -53,6 +59,12 @@ export const atTime = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:
 
 export const zId = z.string().min(1).max(40);
 export const zPhone = z.string().transform(s => s.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')).pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit mobile number'));
+/** A day that exists, as YYYY-MM-DD. The 30th of February is refused. */
+export const zDate = (message = 'Choose a date') => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, message).refine(d => { const t = Date.parse(d + 'T00:00:00Z'); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; }, 'This date does not exist');
+/** A photo as base64. Its first bytes must be those of the picture type it claims to be, so no other kind of file can be stored. */
+const PICTURE = { 'image/jpeg': /^\/9j\//, 'image/png': /^iVBORw0KGgo/, 'image/webp': /^UklGR.{7}RUJQ/ };
+export const photo = { mime: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().max(4_000_000, 'This photo is too large').regex(/^[A-Za-z0-9+/]+={0,2}$/) };
+export const realPhoto = (p: { mime: keyof typeof PICTURE; data: string }) => { if (!PICTURE[p.mime].test(p.data)) fail('This file is not a photo. Choose a JPEG, PNG or WebP picture'); };
 export const zText = (max = 300) => z.string().trim().min(1).max(max);
 export const zMoney = z.number().int().positive().max(10_000_000_000); // up to ₹10 crore, in paise
 
@@ -108,12 +120,14 @@ export const needs = async (ctx: Ctx, part: Part) => { if (!await uses(ctx, part
 export interface Later { key: string; at: number }
 
 /** The single entry point for every request: identify, authorise, validate, then run in one transaction. */
-export async function dispatch(database: Database, services: Services, actions: Actions, name: string, input: unknown, token: string | null, later?: Later) {
+export async function dispatch(database: Database, services: Services, actions: Actions, name: string, input: unknown, token: string | null, later?: Later, device: string | null = null) {
   const a = Object.hasOwn(actions, name) ? actions[name] : fail('Unknown request', 'not_found', 404);
   const parsed = a.input.safeParse(input ?? {});
   if (!parsed.success) fail(parsed.error.issues[0].message.startsWith('Invalid') ? `Check the ${parsed.error.issues[0].path.join(' ') || 'details'} and try again` : parsed.error.issues[0].message);
   const tokenHash = token ? await sha(token) : null;
-  return database.tx(async db => {
+  let after: ((database: Database) => Promise<unknown>) | null = null;
+  const out = await database.tx(async db => {
+    after = null;
     let now = services.now();
     const session = await db.get('sessions', tokenHash);
     let user = session && session.expires_at > now ? await db.get('users', session.user_id) : null;
@@ -121,7 +135,9 @@ export async function dispatch(database: Database, services: Services, actions: 
     if (a.who !== 'public' && !user) fail('Please sign in again', 'signed_out', 401);
     if (Array.isArray(a.who) && !a.who.includes(user!.role)) fail('Your account does not have access to this', 'forbidden', 403);
     // Everything an action writes is noted, so the right people are told in the same transaction.
-    const run = async () => { const { store, writes } = watch(db), ctx = { db: store, now, user, token: tokenHash, services }, out = await a.run(ctx, parsed.data); await tell({ ...ctx, db }, writes); return out; };
+    const run = async () => { const { store, writes } = watch(db), ctx: Ctx = { db: store, now, user, token: tokenHash, services, device, after: work => { after = work; } }, out = await a.run(ctx, parsed.data); await tell({ ...ctx, db }, writes); return out; };
+    // Noted now and then, not at every request, for the list of signed-in devices.
+    if (user && session && now - (session.seen_at ?? session.created_at) > 15 * MIN) await db.update('sessions', session.id, { seen_at: now });
     if (!later || !LATER.includes(name) || !user) return run();
     const key = await sha(user.id + later.key), seen = await db.get('once', key);
     if (seen) return seen.result ?? {};
@@ -131,4 +147,6 @@ export async function dispatch(database: Database, services: Services, actions: 
     await db.insert('once', { id: key, user_id: user.id, result: out ?? {}, created_at: sent });
     return out;
   });
+  const work = after as ((database: Database) => Promise<unknown>) | null;
+  return work ? work(database) : out;
 }

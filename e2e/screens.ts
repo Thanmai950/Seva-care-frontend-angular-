@@ -49,6 +49,18 @@ await step('signing in with a password, and changing it', async () => {
   await fill(p, 'Password', 'wrong-one'); await button(p, 'Verify & Enter').click(); await sees(p, /password is not right/); await fill(p, 'Password', 'Seva@123'); await button(p, 'Verify & Enter').click(); await p.getByRole('navigation').first().waitFor();
   await button(p, 'Your account, Dr Vikram Shetty').click(); await p.getByRole('dialog').getByRole('button', { name: 'Set a password', exact: true }).click(); await fill(p, 'New password', 'My-heart-7788'); await snap(p, 'password'); await button(p, 'Save password').click(); await sees(p, 'Password saved'); await p.context().close();
 });
+await step('two devices: one signs the other out', async () => {
+  // One after the other: a code works once, so two sign-ins at the same moment cannot share it.
+  const one = await enter('Joseph', 1360, 850), two = await enter('Joseph', 390, 844);
+  await button(one, /^Your account/).click(); await button(one, 'Signed-in devices').click(); await sees(one, 'This device'); await sees(one, /^Last used/); await snap(one, 'devices'); await button(one, 'Sign out all other devices').click(); await sees(one, 'Signed out'); await button(one, 'Sign out all other devices').waitFor({ state: 'detached' });
+  await two.getByRole('textbox', { name: 'Mobile number' }).waitFor({ timeout: 40_000 }); await one.context().close(); await two.context().close();
+});
+await step('a computer that staff leave alone warns, then signs out by itself; a family’s phone does not', async () => {
+  const quiet = async (name: string) => { const p = await (await browser.newContext({ viewport: { width: 1360, height: 850 }, timezoneId: 'Asia/Kolkata' })).newPage(); p.setDefaultTimeout(8000); await p.clock.install(); await p.goto(base + '/signin'); await signIn(p, name); return p; };
+  const staff = await quiet('Kavya'); await staff.clock.fastForward('14:20'); await sees(staff, 'Are you still there?'); await snap(staff, 'idle'); await button(staff, 'Stay signed in').click(); await staff.clock.fastForward('10:00'); assert.equal(await staff.getByText('Are you still there?').count(), 0);
+  await staff.clock.fastForward('06:00'); await staff.getByRole('textbox', { name: 'Mobile number' }).waitFor(); assert.equal(await staff.evaluate(() => localStorage.getItem('token')), null); await staff.context().close();
+  const family = await quiet('Divya'); await family.clock.fastForward('40:00'); await family.getByRole('navigation').first().waitFor(); await family.context().close();
+});
 await step('attender without health access has no Records tab', async () => { assert.equal(await menu(arun, 'Records').count(), 0); });
 await step('family sees who they wait for and reminds them', async () => { await sees(divya, 'Waiting for: Insurance company'); await button(divya, 'Remind them').click(); await sees(divya, 'Reminder sent'); });
 await step('the insurance company approves, and the hospital’s desk sees it by itself', async () => {

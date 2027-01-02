@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { action, audit, fail, isStaff, must, newId, patientFor, zId, zMoney, zText, type Ctx } from '../kernel';
+import { action, audit, fail, isStaff, must, newId, patientFor, zId, zMoney, zText, type Ctx, zDate } from '../kernel';
 import type { Row } from '../schema';
 
 export const PAPER_KINDS = ['insurance_card', 'id_proof', 'doctor_letter', 'old_report', 'employee_card', 'other'] as const;
 export const zPolicy = z.object({
   id: zId.optional(), insurerId: zId.nullable().optional(), insurer: zText(80), tpa: z.string().trim().max(80).optional(), number: zText(40), sumLeft: zMoney, roomCap: zMoney.nullable(),
-  proportionate: z.boolean(), copay: z.number().int().min(0).max(100), validTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the end date as YYYY-MM-DD').nullable().optional(),
+  proportionate: z.boolean(), copay: z.number().int().min(0).max(100), validTo: zDate('Enter the end date as YYYY-MM-DD').nullable().optional(),
 });
 
 /** Keeps a policy on the patient's file, so it is typed once and picked with a tap at every later visit. */

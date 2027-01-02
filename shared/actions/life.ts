@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { action, audit, dayOf, fail, HOUR, hospitalOf, must, newId, patientFor, sha, zId, zText, type Ctx } from '../kernel';
+import { action, audit, dayOf, fail, HOUR, hospitalOf, must, newId, patientFor, sha, zId, zText, type Ctx, photo, realPhoto, zDate } from '../kernel';
 import type { Row } from '../schema';
 import { SAMPLE_CODE } from '../others';
 
@@ -28,7 +28,7 @@ const tidy = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** What another hospital may send. Their server is not ours, so everything is checked. */
 const zSheet = z.object({
   patient: z.object({ name: z.string().max(120), dob: z.string().nullable(), allergies: z.array(z.string().trim().min(1).max(60)).max(30) }).nullable(),
-  items: z.array(z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), kind: z.enum(LIFE_KINDS), title: zText(300).transform(s => s.slice(0, 120)), detail: z.string().max(4000).nullable().transform(s => s?.slice(0, 1000) ?? null), place: zText(120), doctor: z.string().max(80).nullable(), flagged: z.boolean() })).max(3000),
+  items: z.array(z.object({ day: zDate(), kind: z.enum(LIFE_KINDS), title: zText(300).transform(s => s.slice(0, 120)), detail: z.string().max(4000).nullable().transform(s => s?.slice(0, 1000) ?? null), place: zText(120), doctor: z.string().max(80).nullable(), flagged: z.boolean() })).max(3000),
 });
 
 export const life = {
@@ -38,11 +38,12 @@ export const life = {
     return { ...sheet(p, await lifeOf(ctx, p)), canAdd: access.family || ctx.user!.role === 'doctor', canShare: access.manage, canBring: (access.family || ctx.user!.role === 'doctor') && !!ctx.services.others?.list.length };
   }),
   'life.add': action('user', z.object({
-    patientId: zId, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the date as YYYY-MM-DD').refine(d => !Number.isNaN(Date.parse(d)), 'This date does not exist'), kind: z.enum(LIFE_KINDS), title: zText(120), detail: z.string().trim().max(1000).optional(), place: zText(120), doctor: z.string().trim().max(80).optional(),
-    photo: z.object({ mime: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().max(4_000_000, 'This photo is too large').regex(/^[A-Za-z0-9+/=]+$/) }).optional(),
+    patientId: zId, day: zDate('Enter the date as YYYY-MM-DD'), kind: z.enum(LIFE_KINDS), title: zText(120), detail: z.string().trim().max(1000).optional(), place: zText(120), doctor: z.string().trim().max(80).optional(),
+    photo: z.object({ ...photo }).optional(),
   }), async (ctx, i) => {
     const { patient: p, access } = await patientFor(ctx, i.patientId, 'medical');
     if (!access.family && ctx.user!.role !== 'doctor') fail('You do not have permission to do this', 'forbidden', 403);
+    if (i.photo) realPhoto(i.photo);
     if (i.day > dayOf(ctx.now)) fail('The date cannot be in the future');
     if (p.dob && i.day < p.dob) fail('The date is before the date of birth');
     if ((await ctx.db.find('records', { patient_id: p.id, active: true })).length >= 500) fail('There are already 500 records. Remove one first');

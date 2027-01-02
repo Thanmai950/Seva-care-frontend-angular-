@@ -7,6 +7,7 @@ import type { Hat } from '../../core/session';
 import { barOf, GROUPS, tabsFor } from '../../core/tabs';
 import { UI, View } from '../../ui';
 import { Account } from './account';
+import { Idle } from '../../core/idle';
 import { Connection } from './connection';
 import { Find } from './find';
 import { FirstTime, Guide } from './guide';
@@ -16,7 +17,7 @@ import { Bell, Notices, openNotice } from './notices';
 @Component({ selector: 'sc-shell', imports: [UI, RouterLink, RouterOutlet, Account, Connection, Find, FirstTime, Guide, Bell, Notices], templateUrl: './shell.html', styleUrl: './shell.css' })
 export class Shell extends View {
   private readonly router = inject(Router);
-  protected readonly product = PRODUCT;
+  protected readonly product = PRODUCT; protected readonly idle = inject(Idle);
   protected readonly open = signal<null | 'menu' | 'more' | 'guide' | 'notices'>(null);
   protected readonly tabs = computed(() => tabsFor(this.app.hat(), this.app.info(), this.t));
   protected readonly groups = computed(() => this.tabs().length > 8 ? GROUPS.map(name => ({ name, tabs: this.tabs().filter(x => x.group === name) })).filter(g => g.tabs.length) : [{ name: '', tabs: this.tabs() }]);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { action, audit, DAY, fail, hospitalOf, must, needs, newCode, newId, patientFor, visitFor, zId, zText, type Ctx, type Role } from '../kernel';
+import { action, audit, DAY, fail, hospitalOf, must, needs, newCode, newId, patientFor, visitFor, zId, zText, type Ctx, type Role, photo, realPhoto } from '../kernel';
 import { addCharge, advance, scanRole } from '../journey';
 import type { Row } from '../schema';
 import { formOf, isCritical, judge, lineOf, questionsFor, type Value } from '../tests';
@@ -99,7 +99,7 @@ async function reportOf(ctx: Ctx, id: string) {
   };
 }
 export type Report = Awaited<ReturnType<typeof reportOf>>;
-const zPicture = z.object({ orderId: zId, mime: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().max(4_000_000, 'This picture is too large').regex(/^[A-Za-z0-9+/=]+$/), note: z.string().trim().max(80).optional() });
+const zPicture = z.object({ orderId: zId, ...photo, note: z.string().trim().max(80).optional() });
 
 export const reports = {
   /** Everything waiting in the lab, or in the X-ray and scan room. */
@@ -174,6 +174,7 @@ export const reports = {
     return {};
   }),
   'picture.add': action(ROOMS, zPicture, async (ctx, i) => {
+    realPhoto(i);
     const o = await work(ctx, i.orderId, ['taken'], 'Start the scan first');
     if (o.kind !== 'scan') fail('Pictures belong to a scan');
     if ((await picturesOf(ctx, o.id)).length >= 12) fail('There are already 12 pictures. Remove one first');

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, MIN, must, needs, newId, ROLES, visitFor, zId, zText, type Ctx, type Role } from '../kernel';
+import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, MIN, must, needs, newId, ROLES, visitFor, zId, zText, type Ctx, type Role, zDate } from '../kernel';
 import { addCharge } from '../journey';
 import type { Row } from '../schema';
 
-const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the day as YYYY-MM-DD'), zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter the time as HH:MM');
+const zDay = zDate('Enter the day as YYYY-MM-DD'), zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter the time as HH:MM');
 const nextDay = (day: string, n = 1) => dayOf(atTime(day, '12:00') + n * DAY);
 export const weekday = (day: string) => new Date(day + 'T12:00:00Z').getUTCDay();
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));

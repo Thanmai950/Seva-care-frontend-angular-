@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { action, audit, dayOf, fail, must, needs, newId, visitFor, zId } from '../kernel';
+import { action, audit, dayOf, fail, must, needs, newId, visitFor, zId, zDate } from '../kernel';
 import { addCharge } from '../journey';
 import { BLOOD_PARTS, compatible, GROUPS } from '../groups';
 import type { Row } from '../schema';
@@ -14,7 +14,7 @@ export const blood = {
     const full = async (r: Row): Promise<Row> => { const p = (await ctx.db.get('patients', r.patient_id))!, v = (await ctx.db.get('visits', r.visit_id))!, b = await ctx.db.get('beds', v.bed_id); return { ...r, patient: { name: p.name, uhid: p.uhid, blood: p.blood }, bed: b && `${b.ward}, ${b.number}`, by: (await ctx.db.get('users', r.by_id))?.name }; };
     return { today, bags: bags.map((b): Row => ({ ...b, old: b.expiry < today })), requests: await Promise.all(open.map(full)), recent: await Promise.all(recent.map(full)) };
   }),
-  'blood.add': action(['lab'], z.object({ group: zGroup, part: zPart, bag: z.string().trim().toUpperCase().min(3).max(30), expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the expiry date') }), async (ctx, i) => {
+  'blood.add': action(['lab'], z.object({ group: zGroup, part: zPart, bag: z.string().trim().toUpperCase().min(3).max(30), expiry: zDate('Choose the expiry date') }), async (ctx, i) => {
     await needs(ctx, 'blood');
     if (i.expiry < dayOf(ctx.now)) fail('This bag has already expired');
     if ((await ctx.db.find('blood_bags', { bag_no: i.bag })).length) fail('A bag with this number is already recorded');

@@ -9,3 +9,4 @@
 - `sc-face` shows a person's initials.
 - No inline scripts and no outside addresses: the server sends a strict content security policy.
 - After a change: `npm run check`, and `npm run test:screens` if a screen changed. It also checks accessibility.
+- Security that must stay: nothing from the server goes into a page as HTML, printed papers open in a sandbox, signing out clears everything kept on the computer, and a computer left by staff signs out after 15 minutes (`core/idle.ts`). Drivers and families are left alone.
