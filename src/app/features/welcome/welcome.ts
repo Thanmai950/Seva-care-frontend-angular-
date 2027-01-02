@@ -4,13 +4,14 @@ import { PRODUCT } from '@server/brand';
 import { LANGS } from '@server/words';
 import { hoursLine } from '../../core/format';
 import { UI, View, type IconName } from '../../ui';
+import { SampleNote } from './sample-note';
 import { SignForm } from './sign-form';
 
 /**
  * What anyone sees before signing in. A phone opens on the sign-in, with the hospital one press away, on /about.
  * A big screen shows both at once: the hospital on the left, the sign-in on the right.
  */
-@Component({ selector: 'sc-welcome', imports: [UI, RouterLink, SignForm], templateUrl: './welcome.html', styleUrl: './welcome.css' })
+@Component({ selector: 'sc-welcome', imports: [UI, RouterLink, SampleNote, SignForm], templateUrl: './welcome.html', styleUrl: './welcome.css' })
 export class Welcome extends View {
   private readonly router = inject(Router);
   protected readonly signing = inject(ActivatedRoute).snapshot.url[0]?.path !== 'about';

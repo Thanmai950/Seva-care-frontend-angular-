@@ -4,7 +4,7 @@
   "scripts": {
     "start": "ng serve",
     "build": "ng build && node scripts/files.mjs",
-    "build:preview": "ng build --configuration preview && node scripts/preview.mjs",
+    "build:preview": "ng build --configuration preview && node scripts/preview.mjs && node scripts/preview.mjs --public",
     "check": "ngc -p tsconfig.app.json --noEmit && tsc -p e2e",
     "test:screens": "tsx e2e/screens.ts",
     "test:money": "tsx e2e/money.ts",

@@ -8,6 +8,7 @@
 </header>
 <main class="leaf">
   <div class="desk tongues"><div class="seg" role="radiogroup" aria-label="The app’s language">@for (l of langs; track l[0]) {<button type="button" role="radio" [attr.lang]="l[0]" [attr.aria-checked]="app.lang() === l[0]" (click)="app.setLang(l[0])">{{ l[1] }}</button>}</div></div>
+  <sc-sample-note />
   @if (app.infoError()) {<sc-notice>{{ app.infoError() }}</sc-notice>}
   @if (!signing) {<section class="stack mid phone"><h2 class="small muted">Enter as</h2>
     <div class="list doors">@for (d of doors; track d[0]) {<button type="button" (click)="enter(d[0], d[4])"><sc-tile [icon]="d[1]" /><span class="grow"><span class="lead w5 block">{{ d[2] }}</span><span class="muted block">{{ d[3] }}</span></span><sc-tag [tone]="d[4] === 'OTP' ? 'good' : 'plain'">{{ d[4] }}</sc-tag></button>}</div>
