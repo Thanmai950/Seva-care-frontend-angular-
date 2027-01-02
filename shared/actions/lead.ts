@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { roomDays } from '../bill';
-import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, must, newId, uses, visitFor, zId, zMoney, zText, type Ctx, type Role } from '../kernel';
+import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, must, newId, uses, visitFor, zId, zMoney, zText, type Ctx, type Role, zDate } from '../kernel';
 import { advance, billFor } from '../journey';
 import type { Row } from '../schema';
 import { decideSalaries } from './pay';
@@ -62,7 +62,7 @@ export const lead = {
   }),
 
   'expenses.list': action(['admin', 'chairman'], z.object({}), async ctx => ({ limit: (await hospitalOf(ctx)).approve_above as number | null, list: (await ctx.db.find('expenses', {}, { order: 'created_at', desc: true, limit: 100 })) })),
-  'expense.add': action(['admin'], z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), category: z.enum(SPENDING), payee: zText(100), amount: zMoney }), async (ctx, i) => {
+  'expense.add': action(['admin'], z.object({ day: zDate(), category: z.enum(SPENDING), payee: zText(100), amount: zMoney }), async (ctx, i) => {
     if (i.day > dayOf(ctx.now)) fail('The date cannot be in the future');
     const limit = (await hospitalOf(ctx)).approve_above, wait = limit != null && i.amount > limit;
     const e = await ctx.db.insert('expenses', { id: newId(), ...i, status: wait ? 'waiting' : 'recorded', by_id: ctx.user!.id, created_at: ctx.now });

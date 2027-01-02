@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { action, audit, DAY, dayOf, fail, hospitalOf, must, needs, newId, visitFor, zId, zMoney, zPhone, zText, type Ctx, type Role } from '../kernel';
+import { action, audit, DAY, dayOf, fail, hospitalOf, must, needs, newId, visitFor, zId, zMoney, zPhone, zText, type Ctx, type Role, zDate } from '../kernel';
 import { addCharge, advance, billFor, createSteps, finish, FINAL_LIMIT, PREAUTH_LIMIT, start } from '../journey';
 import type { Row } from '../schema';
 import { rupees } from '../format';
-import { createPatient } from './account';
+import { createPatient, checkBirth } from './account';
 import { summary } from './clinical';
 import { GROUPS } from '../groups';
 import { PAPER_KINDS, savePolicy, zPolicy } from './insurance';
@@ -79,13 +79,14 @@ async function moneyAtInsurers(ctx: Ctx) {
   return [...all.values()].sort((a, b) => b.days - a.days || b.amount - a.amount);
 }
 
-const zPatient = z.object({ name: zText(80), phone: zPhone, dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the date of birth'), sex: z.enum(['female', 'male', 'other']), blood: z.enum(['', ...GROUPS]).optional(), allergies: z.array(z.string().trim().toLowerCase().max(40)).max(20), abha: z.string().regex(/^(\d{14})?$/, 'An ABHA number has 14 digits').optional() });
+const zPatient = z.object({ name: zText(80), phone: zPhone, dob: zDate('Choose the date of birth'), sex: z.enum(['female', 'male', 'other']), blood: z.enum(['', ...GROUPS]).optional(), allergies: z.array(z.string().trim().toLowerCase().max(40)).max(20), abha: z.string().regex(/^(\d{14})?$/, 'An ABHA number has 14 digits').optional() });
 const zAdmit = z.object({ patientId: zId, bedId: zId, doctorId: zId, reason: zText(200), policy: zPolicy.nullable(), policyId: zId.optional() });
 
 async function admit(ctx: Ctx, i: z.infer<typeof zAdmit>): Promise<Row> {
   await needs(ctx, 'wards');
   const p = await must(ctx, 'patients', i.patientId), bed = await must(ctx, 'beds', i.bedId), d = await must(ctx, 'users', i.doctorId);
-  if (d.role !== 'doctor') fail('Choose a doctor');
+  if (p.joined_to) fail('This file was joined to another one. Open that one');
+  if (d.role !== 'doctor' || !d.active) fail('Choose a doctor');
   if (bed.status !== 'free') fail('This bed is not free any more. Choose another');
   if ((await ctx.db.find('visits', { patient_id: p.id, kind: 'ipd', ended_at: null })).length) fail('This patient is already admitted');
   // The stay keeps its own copy of the policy, so later changes on file never rewrite an old bill.
@@ -130,9 +131,10 @@ export const desk = {
     return p;
   }),
   /** Everything on a patient's file that the front desk may correct. Also how an unknown patient gets a name. */
-  'patient.get': action(['reception'], z.object({ id: zId }), async (ctx, { id }) => { const p = await must(ctx, 'patients', id); return { id: p.id, name: p.name, uhid: p.uhid, phone: p.phone, dob: p.dob, sex: p.sex, blood: p.blood, allergies: p.allergies as string[], abha: p.abha, unknown: p.unknown as boolean } as Row; }),
+  'patient.get': action(['reception'], z.object({ id: zId }), async (ctx, { id }) => { const p = await must(ctx, 'patients', id); await audit(ctx, 'patient_opened', id); return { id: p.id, name: p.name, uhid: p.uhid, phone: p.phone, dob: p.dob, sex: p.sex, blood: p.blood, allergies: p.allergies as string[], abha: p.abha, unknown: p.unknown as boolean } as Row; }),
   'patient.update': action(['reception'], zPatient.extend({ id: zId }), async (ctx, { id, ...i }) => {
     const p = await must(ctx, 'patients', id);
+    checkBirth(ctx, i.dob);
     const gone = (p.allergies as string[]).filter(a => !i.allergies.includes(a));
     if (gone.length) fail(`Only a doctor or nurse can remove an allergy: ${gone.join(', ')}`);
     // The phone number decides who can open this record, so a new number moves that access too.
@@ -155,9 +157,10 @@ export const desk = {
   'patient.merge': action(['reception'], z.object({ fromId: zId, toId: zId }), async (ctx, { fromId, toId }) => {
     const from = await must(ctx, 'patients', fromId), to = await must(ctx, 'patients', toId);
     if (!from.unknown || from.id === to.id || to.unknown) fail('Only an emergency record can be joined to a known patient');
+    if (from.joined_to || to.joined_to) fail('One of these files was already joined to another one');
     if (from.blood && to.blood && from.blood !== to.blood) fail(`The blood groups differ, ${from.blood} and ${to.blood}. Check that this is the same person`);
     if ((await ctx.db.find('visits', { patient_id: to.id, kind: 'ipd', ended_at: null })).length) fail('That patient is already admitted. Check that this is the same person');
-    for (const t of ['visits', 'orders', 'pictures', 'operations', 'documents', 'tasks', 'policies', 'blood_requests', 'attenders', 'trips'] as const) for (const r of await ctx.db.find(t, { patient_id: from.id })) await ctx.db.update(t, r.id, { patient_id: to.id });
+    for (const t of ['visits', 'orders', 'pictures', 'operations', 'documents', 'tasks', 'policies', 'blood_requests', 'attenders', 'trips', 'records', 'consents'] as const) for (const r of await ctx.db.find(t, { patient_id: from.id })) await ctx.db.update(t, r.id, { patient_id: to.id });
     await ctx.db.update('patients', to.id, { blood: to.blood ?? from.blood, allergies: [...new Set([...to.allergies, ...from.allergies])] });
     await ctx.db.update('patients', from.id, { name: `Joined to ${to.uhid}`, joined_to: to.id });
     await audit(ctx, 'patient_joined', to.id, from.uhid);
@@ -344,7 +347,7 @@ export const desk = {
     return {};
   }),
   'stock.list': action(['pharmacy'], z.object({}), async ctx => ({ today: dayOf(ctx.now), items: (await ctx.db.find('tariff', { category: 'medicine', active: true }, { order: 'label' })) })),
-  'stock.receive': action(['pharmacy'], z.object({ id: zId, qty: z.number().int().min(1).max(100_000), expiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter the expiry date as YYYY-MM-DD') }), async (ctx, i) => {
+  'stock.receive': action(['pharmacy'], z.object({ id: zId, qty: z.number().int().min(1).max(100_000), expiry: zDate('Enter the expiry date as YYYY-MM-DD') }), async (ctx, i) => {
     const t = await must(ctx, 'tariff', i.id);
     if (t.stock == null) fail('This item is not kept in stock');
     if (i.expiry <= dayOf(ctx.now)) fail('This stock has already expired');
@@ -376,7 +379,9 @@ export const desk = {
     openTask(ctx, { kind: i.kind, place: i.place, note: i.note || null, urgent: i.urgent, role: 'support', limit_min: i.urgent ? 5 : 20 })),
 };
 
-const units = (o: Row) => (o.details.times?.length ?? 1) * (o.details.days ?? 1) * Math.max(1, Math.ceil(parseFloat(o.details.dose) || 1));
+const units = (o: Row) => (o.details.times?.length ?? 1) * (o.details.days ?? 1) * perDose(String(o.details.dose ?? ''));
+/** "2" and "2 tablets" are two units each time. "500 mg" is a strength, not a count, so it is one. */
+const perDose = (dose: string) => { const [, n, word] = /^\s*([\d.]+)\s*([a-z%]*)/i.exec(dose) ?? []; return !n || /^(mg|mcg|g|gm|ml|iu|%)$/i.test(word) ? 1 : Math.max(1, Math.ceil(parseFloat(n) || 1)); };
 
 /** Medicines the pharmacy gave out that were never taken go back to the shelf and off the bill. */
 async function unused(ctx: Ctx, visitId: string) {

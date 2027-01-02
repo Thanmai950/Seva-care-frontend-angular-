@@ -88,6 +88,15 @@ A doctor orders a test. The lab or the ward takes the sample and types the value
 
 Without internet, nurses and doctors can still open the patients they opened in the last 12 hours and save readings, notes, doses and finished tasks. The device sends them once when the internet returns. Signing out clears the device.
 
+## Security
+
+- **Signed-in devices**, in the account, lists every phone and computer where the account is open, and signs out any of them.
+- A computer where staff are signed in signs out by itself after 15 minutes without a touch, with a minute's warning. Work that was not sent stays saved. Families' phones and ambulance drivers are left alone.
+- Printed papers open in a sandbox where no script can run. The sample on GitHub Pages carries its own content policy; at a hospital the server sends one.
+- Signing out removes everything that was kept for offline use.
+
+What the server does is described in the backend's README. To report a problem, see [SECURITY.md](SECURITY.md).
+
 ## How it is arranged
 
 | Folder | What is in it |

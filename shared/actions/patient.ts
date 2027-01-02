@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { projectRoom, ROOM_LINKED } from '../bill';
-import { accessTo, action, audit, DAY, dayOf, fail, hospitalOf, MIN, must, newId, patientFor, visitFor, zId, zMoney, zText, type Ctx } from '../kernel';
+import { accessTo, action, audit, DAY, dayOf, fail, hospitalOf, MIN, must, newId, patientFor, visitFor, zId, zMoney, zText, type Ctx, photo, realPhoto, zDate } from '../kernel';
 import { advance, billFor, createSteps, start, stepsOf } from '../journey';
 import type { Row } from '../schema';
 import { formOf } from '../tests';
@@ -63,8 +63,9 @@ export const patient = {
     };
   }),
 
-  'visit.book': action('user', z.object({ patientId: zId, doctorId: zId, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().max(200).optional() }), async (ctx, i) => {
+  'visit.book': action('user', z.object({ patientId: zId, doctorId: zId, date: zDate(), reason: z.string().trim().max(200).optional() }), async (ctx, i) => {
     const p = (await ctx.db.get('patients', i.patientId)) ?? fail('Not found', 'not_found', 404);
+    if (p.joined_to) fail('This file was joined to another one. Open that one');
     const access = await accessTo(ctx, p);
     if (!access.family && ctx.user!.role !== 'reception') fail('You do not have permission to do this', 'forbidden', 403);
     if (i.date < dayOf(ctx.now) || i.date > dayOf(ctx.now + 30 * DAY)) fail('Choose a day in the next 30 days');
@@ -72,6 +73,7 @@ export const patient = {
     if (d?.role !== 'doctor' || !d.active) fail('Choose a doctor');
     const day = await ctx.db.find('visits', { doctor_id: i.doctorId, date: i.date, kind: 'opd' });
     if (day.some(v => v.patient_id === i.patientId && !v.ended_at)) fail('There is already a booking with this doctor on that day');
+    if (!(ctx.user!.role === 'reception') && (await ctx.db.find('visits', { patient_id: p.id, kind: 'opd', status: 'booked' }, { since: ['date', dayOf(ctx.now)] })).length >= 8) fail('There are already 8 bookings for this patient. Cancel one first');
     const state = await dayState(ctx, d!, i.date, day);
     if (!state.open) fail(state.why!);
     const visit = await ctx.db.insert('visits', { id: newId(), patient_id: i.patientId, kind: 'opd', status: 'booked', doctor_id: i.doctorId, reason: i.reason || null, date: i.date, token_no: Math.max(0, ...day.map(v => v.token_no)) + 1, created_at: ctx.now });
@@ -80,7 +82,7 @@ export const patient = {
     return visit;
   }),
   /** Moves a booking to another day or doctor without losing it. The token number is new, because the queue is. */
-  'visit.rebook': action('user', z.object({ visitId: zId, doctorId: zId, date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }), async (ctx, i) => {
+  'visit.rebook': action('user', z.object({ visitId: zId, doctorId: zId, date: zDate() }), async (ctx, i) => {
     const v = await must(ctx, 'visits', i.visitId), access = await accessTo(ctx, await must(ctx, 'patients', v.patient_id)), d = await must(ctx, 'users', i.doctorId);
     if (!access.family && ctx.user!.role !== 'reception') fail('You do not have permission to do this', 'forbidden', 403);
     if (v.kind !== 'opd' || v.status !== 'booked') fail('This visit has already started');
@@ -131,7 +133,7 @@ export const patient = {
       policy: policy && { insurer: policy.insurer, tpa: policy.tpa, number: policy.policy_no, roomCap: policy.room_cap, copay: policy.copay_pct, left: policy.sum_left },
       claim: claim && { stage: claim.stage, clockAt: claim.clock_at, clockMin: claim.clock_min, query: claim.query, preOk: claim.pre_ok, log: claim.log },
       payments: payments.filter(x => x.status === 'paid').map(x => ({ id: x.id, payer: x.payer, amount: x.amount, method: x.method, at: x.paid_at, receipt: x.receipt })),
-      shares: await ctx.db.find('shares', { visit_id: visitId, status: ['open', 'paid'] }, { order: 'created_at' }),
+      shares: await ctx.db.find('shares', { visit_id: visitId, status: ['open', 'paid'] }, { order: 'created_at' }).then(l => l.map((s): Row => ({ ...s, phone: !access.family || access.manage || s.phone === ctx.user!.phone ? s.phone : null }))),
       payMode: ctx.services.payments?.mode ?? null,
     };
   }),
@@ -159,9 +161,15 @@ export const patient = {
       if (s?.visit_id !== visit.id || s?.status !== 'open' || s.amount !== i.amount) fail('This share has changed. Open the bill again');
     }
     const id = newId();
-    const link = await gateway!.createLink({ id, amount: i.amount, name: ctx.user!.name, phone: ctx.user!.phone, about: `${(await hospitalOf(ctx)).name} bill ${p.uhid}` });
-    await ctx.db.insert('payments', { id, visit_id: visit.id, user_id: ctx.user!.id, payer: ctx.user!.name, amount: i.amount, method: i.method, status: 'pending', gateway_id: link.gatewayId, url: link.url, share_id: i.shareId ?? null, created_at: ctx.now });
-    return { id, url: link.url, mode: gateway!.mode };
+    const ask = { id, amount: i.amount, name: ctx.user!.name as string, phone: ctx.user!.phone as string, about: `${(await hospitalOf(ctx)).name} bill ${p.uhid}` };
+    await ctx.db.insert('payments', { id, visit_id: visit.id, user_id: ctx.user!.id, payer: ctx.user!.name, amount: i.amount, method: i.method, status: 'pending', share_id: i.shareId ?? null, created_at: ctx.now });
+    const answer: { id: string; url: string | null; mode: 'test' | 'live' } = { id, url: null, mode: gateway!.mode };
+    ctx.after!(async database => {
+      const link = await gateway!.createLink(ask).catch(e => { console.error('Payment link failed:', (e as Error).message); return null; });
+      await database.tx(db => db.update('payments', id, link ? { gateway_id: link.gatewayId, url: link.url } : { status: 'failed' }));
+      return link ? { ...answer, url: link.url } : fail('The payment page did not open. Try again in a minute, or pay at the billing desk', 'payments_off', 502);
+    });
+    return answer;
   }),
   'pay.status': action('user', z.object({ id: zId }), async (ctx, { id }) => {
     const p = await ctx.db.get('payments', id);
@@ -208,7 +216,8 @@ export const patient = {
     return ctx.db.insert('tasks', { id: newId(), patient_id: p.id, visit_id: visit.id, kind: 'nudge', note: step!.key, place: await place(ctx, visit) ?? 'OPD', role, status: 'open', urgent: true, by_id: ctx.user!.id, limit_min: 10, created_at: ctx.now });
   }),
 
-  'docs.add': action('user', z.object({ patientId: zId, kind: z.enum(PAPER_KINDS), mime: z.enum(['image/jpeg', 'image/png', 'image/webp']), data: z.string().max(4_000_000, 'This photo is too large').regex(/^[A-Za-z0-9+/=]+$/) }), async (ctx, i) => {
+  'docs.add': action('user', z.object({ patientId: zId, kind: z.enum(PAPER_KINDS), ...photo }), async (ctx, i) => {
+    realPhoto(i);
     const { access } = await docAccess(ctx, i.patientId);
     if (!access.family && !['reception', 'insurance', 'nurse'].includes(ctx.user!.role)) fail('You do not have permission to do this', 'forbidden', 403);
     if ((await ctx.db.find('documents', { patient_id: i.patientId }, { limit: 40 })).length >= 40) fail('There are already 40 documents for this patient');

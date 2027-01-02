@@ -1,5 +1,5 @@
 /** Keeps the app itself on the device, so it still opens without internet, and shows push messages. Patient data is never kept here. */
-const CACHE = 'app-4';
+const CACHE = 'app-5';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(async c => c.addAll(['/', ...await fetch('/files.json').then(r => r.json()).catch(() => [])]))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -17,7 +17,8 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const { path = '', patientId = '' } = e.notification.data ?? {};
+  // Only a place inside this website, never another address.
+  const { patientId = '', path: to = '' } = e.notification.data ?? {}, path = /^\/?[\w-]+(\/[\w-]+)?$/.test(to) ? to.replace(/^\//, '') : '';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async all => {
     if (!all[0]) return self.clients.openWindow('/' + path);
     await all[0].focus(); all[0].postMessage({ path, patientId });

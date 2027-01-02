@@ -87,7 +87,7 @@ export class Session {
       if (e?.code === 'offline') {
         this.offline.update(x => x ?? this.lastGood);
         if (this.userId && canWait(name)) {
-          const mine: Saved = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`, user: this.userId, name, input, at: Date.now() }, list = await changeOutbox(all => [...all, mine]);
+          const mine: Saved = { id: `${Date.now()}-${[...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('')}`, user: this.userId, name, input, at: Date.now() }, list = await changeOutbox(all => [...all, mine]);
           if (list) { this.showWaiting(list); return { queued: true } as any; }
         }
       }
@@ -149,6 +149,12 @@ export class Session {
   /** Only at the sample hospital: puts this person's session aside and goes on as someone else. */
   async swap(token: string, name: string) { this.clear(); await this.enter(token); const h = this.hat(); if (h) this.hideGuide(h.role ?? h.type); this.say(`You are now ${name}`); }
   async startAgain() { this.clear(); await this.transport.startAgain!(); await this.reloadInfo(); this.say('The sample hospital is as it was at first'); }
+  /** A staff computer that nobody has touched for a while signs out by itself. Work that was not sent stays saved for when the same person is back. */
+  async leaveAlone() {
+    for (const f of this.beforeLeave) await f().catch(() => {});
+    await this.call('auth.logout', {}).catch(() => {});
+    this.clear();
+  }
   async leave() {
     for (const f of this.beforeLeave) await f().catch(() => {});
     await this.call('auth.logout', {}).catch(() => {});
@@ -157,7 +163,7 @@ export class Session {
   }
   private clear() {
     forget(); this.userId = null; this.offline.set(null); this.waiting.set([]); this.token.set(null); this.me.set(null); this.hatKey.set(null);
-    for (const k of ['me', 'token', 'hat']) keep.set(k, null);
+    for (const k of ['me', 'token', 'hat', 'touched']) keep.set(k, null);
     this.router.navigateByUrl('/');
   }
 }

@@ -5,11 +5,11 @@ import { Button, Loading } from './basics';
 import { Sheet } from './sheet';
 
 /** Shows a paper as it will print. The browser's print window can also save it as a PDF. */
-@Component({ selector: 'sc-printer', imports: [Button], template: `<iframe #frame [attr.title]="heading()" [srcdoc]="safe()"></iframe><button sc icon="print" [full]="true" (click)="print()">Print or save as PDF</button>`, host: { class: 'stack' } })
+@Component({ selector: 'sc-printer', imports: [Button], template: `<iframe #frame sandbox="allow-same-origin allow-modals" [attr.title]="heading()" [srcdoc]="safe()"></iframe><button sc icon="print" [full]="true" (click)="print()">Print or save as PDF</button>`, host: { class: 'stack' } })
 export class Printer {
   readonly heading = input.required<string>(); readonly html = input.required<string>();
   private readonly clean = inject(DomSanitizer); private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame');
-  // The server escapes every value it puts on a page, and the server's security policy lets no script run in it.
+  // The server escapes every value it puts on a page, and the server's security policy lets no script run in it. The sandbox stops scripts, forms and links as well.
   protected readonly safe = computed(() => this.clean.bypassSecurityTrustHtml(this.html()));
   protected print() { const w = this.frame().nativeElement.contentWindow; w?.focus(); w?.print(); }
 }

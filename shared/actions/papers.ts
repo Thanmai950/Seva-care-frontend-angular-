@@ -37,7 +37,7 @@ export const papers = {
   'paper.page': action('user', zPaper, async (ctx, i) => { const [title, html] = build(await paper(ctx, i)); return { title, html }; }),
   'payslip.page': action('user', z.object({ id: zId }), async (ctx, { id }) => {
     const s = await must(ctx, 'payslips', id), h = await hospitalOf(ctx);
-    if (s.user_id !== ctx.user!.id || s.status !== 'paid') fail('This payslip is not yours to see', 'forbidden');
+    if (s.user_id !== ctx.user!.id || s.status !== 'paid') fail('This payslip is not yours to see', 'forbidden', 403);
     return { title: `Payslip, ${monthName(s.month)}`, html: payslip({ hospital: h.name, address: h.address, phone: h.phone }, ctx.user!.name, roleName[ctx.user!.role!] ?? '', { ...s, days: monthDays(s.month) }, monthName(s.month)) };
   }),
 };

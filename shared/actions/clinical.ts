@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, HOUR, MIN, must, newId, visitFor, zId, zText, type Ctx, type Role } from '../kernel';
+import { action, atTime, audit, DAY, dayOf, fail, hospitalOf, HOUR, MIN, must, newId, visitFor, zId, zText, type Ctx, type Role, zDate } from '../kernel';
 import { addCharge, advance, finish, scanRole, start, stepsOf } from '../journey';
 import type { Row } from '../schema';
 import { GROUPS } from '../groups';
@@ -13,7 +13,7 @@ async function openNow(ctx: Ctx, visit: Row): Promise<{ id: string } | null> {
   return v ? { id: v.id } : null;
 }
 const CARE: Role[] = ['doctor', 'nurse'];
-const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const zDay = zDate();
 /** What the doctor writes at the end. It becomes the paper the patient takes home. */
 const zEnd = z.object({ diagnosis: z.string().trim().max(500).optional(), home: z.string().trim().max(1500).optional(), followUp: zDay.nullable().optional() });
 const ending = (ctx: Ctx, i: z.infer<typeof zEnd>) => { if (i.followUp && i.followUp < dayOf(ctx.now)) fail('The next visit must be a later day'); return i.diagnosis || i.home || i.followUp ? { diagnosis: i.diagnosis || null, home: i.home || null, followUp: i.followUp ?? null } : null; };
